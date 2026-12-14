@@ -2,7 +2,7 @@ import './styles.css';
 import { AlarmModule } from './alarm';
 import { CameraModule } from './camera';
 import { CrossingDetector } from './crossing';
-import { DogDetector, type InferenceBackend } from './detector';
+import { DogDetector, type InferenceBackend, type ModelBase } from './detector';
 import { EventLog } from './eventLog';
 import { directions, OverlayController } from './overlay';
 import { CentroidTracker } from './tracker';
@@ -22,6 +22,7 @@ const editLineBtn = document.getElementById('edit-line-btn') as HTMLButtonElemen
 const lineHelpEl = document.getElementById('line-help') as HTMLElement;
 const suppressionInput = document.getElementById('suppression-input') as HTMLInputElement;
 const backendSelect = document.getElementById('backend-select') as HTMLSelectElement;
+const modelSelect = document.getElementById('model-select') as HTMLSelectElement | null;
 
 const statusCameraEl = document.getElementById('status-camera') as HTMLElement;
 const statusDetectorEl = document.getElementById('status-detector') as HTMLElement;
@@ -66,8 +67,21 @@ let healthTimer: ReturnType<typeof setInterval> | null = null;
 
 // Old diagnostic links must not silently select the slow JS engine.
 const requestedBackend = new URLSearchParams(window.location.search).get('backend');
-backendSelect.value = requestedBackend === 'webgl' ? 'webgl' : 'wasm';
+backendSelect.value = requestedBackend === 'webgl'
+  ? 'webgl'
+  : requestedBackend === 'wasm' || requestedBackend === 'cpu'
+    ? 'wasm'
+    : 'auto';
 let lineRevision = 0;
+
+function getSelectedBackend(): InferenceBackend {
+  const val = backendSelect.value;
+  return val === 'webgl' || val === 'wasm' || val === 'auto' ? val : 'auto';
+}
+
+function getSelectedModelBase(): ModelBase {
+  return modelSelect?.value === 'mobilenet_v2' ? 'mobilenet_v2' : 'lite_mobilenet_v2';
+}
 
 function setAnalysisStage(stage: string): void {
   analysisStage = stage;
@@ -237,6 +251,7 @@ function updateStatusUI(): void {
   toggleBtn.classList.toggle('is-active', isRunning);
   toggleBtn.disabled = isStarting;
   backendSelect.disabled = isRunning || isStarting;
+  if (modelSelect) modelSelect.disabled = isRunning || isStarting;
 }
 
 function renderEvents(): void {
@@ -323,8 +338,8 @@ async function initializeSurveillance(session: number): Promise<void> {
 
   // Load detector if not ready yet (RNF-07: camera stays active if model fails)
   if (!detector.isReady()) {
-    const preferred = backendSelect.value as InferenceBackend;
-    const loadPromise = detector.load(preferred);
+    const preferred = getSelectedBackend();
+    const loadPromise = detector.load(preferred, getSelectedModelBase());
     updateStatusUI();
     try {
       await loadPromise;
@@ -445,8 +460,22 @@ async function loopTick(): Promise<void> {
     setAnalysisStage('Evaluando seguimiento y cruce');
     const tracks = tracker.update(detections, videoEl.videoWidth, videoEl.videoHeight);
     const exitEvents = overlay.isEditing() ? [] : crossingDetector.evaluate(tracks, overlay.getLine(), Date.now());
-    for (const trackId of crossingDetector.getConfirmedEntries()) {
-      alarmTracks.delete(trackId);
+    const confirmedEntries = crossingDetector.getConfirmedEntries();
+    if (confirmedEntries.length > 0) {
+      const activeIds = new Set(tracks.map((track) => track.id));
+      for (const trackId of confirmedEntries) {
+        alarmTracks.delete(trackId);
+      }
+      // If a returning dog re-entered with a new track ID, prune stale alarm IDs
+      // once no active track remains on the exterior side.
+      const anyExterior = tracks.some(
+        (track) => track.missedFrames === 0 && crossingDetector.getTrackState(track.id).side === 'exterior'
+      );
+      if (!anyExterior) {
+        for (const id of [...alarmTracks]) {
+          if (!activeIds.has(id)) alarmTracks.delete(id);
+        }
+      }
       if (alarmTracks.size === 0) alarm.silence();
     }
     const visibleTracks = tracks.filter((track) => track.missedFrames === 0);
@@ -533,18 +562,22 @@ suppressionInput.addEventListener('change', () => {
   }
 });
 
-backendSelect.addEventListener('change', async () => {
-  const backend = backendSelect.value as InferenceBackend;
+async function reloadDetectorFromSelectors(): Promise<void> {
+  const backend = getSelectedBackend();
+  const modelBase = getSelectedModelBase();
   if (detector.isReady()) {
     try {
-      await detector.switchBackend(backend);
+      await detector.switchBackend(backend, modelBase);
       updateStatusUI();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      showBanner(`No se pudo cambiar el backend a ${backend}: ${msg}`, true);
+      showBanner(`No se pudo cambiar el detector (${backend} / ${modelBase}): ${msg}`, true);
     }
   }
-});
+}
+
+backendSelect.addEventListener('change', () => { void reloadDetectorFromSelectors(); });
+modelSelect?.addEventListener('change', () => { void reloadDetectorFromSelectors(); });
 
 document.addEventListener('visibilitychange', () => {
   if (!isRunning) return;

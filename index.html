@@ -72,8 +72,17 @@
         <label class="control-field" for="backend-select">
           <span>Backend TF.js</span>
           <select id="backend-select">
-            <option value="wasm" selected>Fluido (WASM)</option>
+            <option value="auto" selected>Automático (GPU → WASM)</option>
+            <option value="wasm">WASM (CPU rápida)</option>
             <option value="webgl">GPU (WebGL)</option>
+          </select>
+        </label>
+
+        <label class="control-field" for="model-select">
+          <span>Modelo detector</span>
+          <select id="model-select">
+            <option value="lite_mobilenet_v2" selected>Rápido (Lite V2)</option>
+            <option value="mobilenet_v2">Preciso (MobileNet V2)</option>
           </select>
         </label>
       </section>

@@ -1,10 +1,11 @@
 import type { Detection, DetectorStatus } from './types';
-import type { DetectorReply, DetectorRequest, InferenceBackend } from './detector-protocol';
-export type { InferenceBackend } from './detector-protocol';
+import type { DetectorReply, DetectorRequest, InferenceBackend, ModelBase, ResolvedBackend } from './detector-protocol';
+export type { InferenceBackend, ModelBase, ResolvedBackend } from './detector-protocol';
 
 export interface DetectorMetrics {
   status: DetectorStatus;
-  backend: InferenceBackend | null;
+  backend: ResolvedBackend | null;
+  modelBase: ModelBase;
   loadTimeMs: number | null;
   lastInferenceMs: number | null;
   errorMessage: string | null;
@@ -13,7 +14,8 @@ export interface DetectorMetrics {
 export class DogDetector {
   private worker: Worker | null = null;
   private status: DetectorStatus = 'idle';
-  private backend: InferenceBackend | null = null;
+  private backend: ResolvedBackend | null = null;
+  private modelBase: ModelBase = 'lite_mobilenet_v2';
   private loadTimeMs: number | null = null;
   private lastInferenceMs: number | null = null;
   private errorMessage: string | null = null;
@@ -28,22 +30,23 @@ export class DogDetector {
   }>();
 
   public getMetrics(): DetectorMetrics {
-    return { status: this.status, backend: this.backend, loadTimeMs: this.loadTimeMs,
-      lastInferenceMs: this.lastInferenceMs, errorMessage: this.errorMessage };
+    return { status: this.status, backend: this.backend, modelBase: this.modelBase,
+      loadTimeMs: this.loadTimeMs, lastInferenceMs: this.lastInferenceMs, errorMessage: this.errorMessage };
   }
   public isReady(): boolean { return this.status === 'ready' && this.worker !== null; }
   public isInferring(): boolean { return this.inferring; }
 
-  public async load(preferred: InferenceBackend = 'wasm'): Promise<void> {
+  public async load(preferred: InferenceBackend = 'wasm', modelBase: ModelBase = 'lite_mobilenet_v2'): Promise<void> {
     if (this.isReady()) return;
     if (this.loadPromise) return this.loadPromise;
     this.status = 'loading';
     this.errorMessage = null;
-    this.loadPromise = this.initialize(preferred);
+    this.modelBase = modelBase;
+    this.loadPromise = this.initialize(preferred, modelBase);
     try { await this.loadPromise; } finally { this.loadPromise = null; }
   }
 
-  private async initialize(preferred: InferenceBackend): Promise<void> {
+  private async initialize(preferred: InferenceBackend, modelBase: ModelBase): Promise<void> {
     const started = performance.now();
     try {
       this.worker = new Worker(new URL('./detector.worker.ts', import.meta.url), { type: 'module' });
@@ -56,9 +59,10 @@ export class DogDetector {
         else task.resolve(data);
       };
       this.worker.onerror = event => this.failWorker(new Error(event.message || 'Error del motor de análisis'));
-      const ready = await this.request({ id: ++this.sequence, type: 'load', backend: preferred }, [], 120000);
+      const ready = await this.request({ id: ++this.sequence, type: 'load', backend: preferred, modelBase }, [], 120000);
       if (ready.type !== 'ready') throw new Error('Respuesta de carga inválida');
       this.backend = ready.backend;
+      this.modelBase = ready.modelBase ?? modelBase;
       this.loadTimeMs = Math.round(performance.now() - started);
       this.status = 'ready';
     } catch (error) {
@@ -67,10 +71,10 @@ export class DogDetector {
     }
   }
 
-  public async switchBackend(backend: InferenceBackend): Promise<void> {
+  public async switchBackend(backend: InferenceBackend, modelBase: ModelBase = this.modelBase): Promise<void> {
     if (this.inferring) throw new Error('Detén el análisis antes de cambiar el motor');
     this.dispose();
-    await this.load(backend);
+    await this.load(backend, modelBase);
   }
 
   public async detect(frame: HTMLVideoElement): Promise<Detection[]> {
@@ -78,17 +82,11 @@ export class DogDetector {
     this.inferring = true;
     const start = performance.now();
     try {
-      this.canvas ??= document.createElement('canvas');
-      const scale = Math.min(1, 320 / Math.max(frame.videoWidth, frame.videoHeight));
+      const targetMaxSide = this.backend === 'webgl' ? 384 : 320;
+      const scale = Math.min(1, targetMaxSide / Math.max(frame.videoWidth, frame.videoHeight));
       const width = Math.max(1, Math.round(frame.videoWidth * scale));
       const height = Math.max(1, Math.round(frame.videoHeight * scale));
-      if (this.canvas.width !== width) this.canvas.width = width;
-      if (this.canvas.height !== height) this.canvas.height = height;
-      const ctx = this.canvas.getContext('2d', { willReadFrequently: true });
-      if (!ctx) throw new Error('No se pudo capturar la imagen para analizar');
-      ctx.drawImage(frame, 0, 0, width, height);
-      const pixels = ctx.getImageData(0, 0, width, height).data.buffer as ArrayBuffer;
-      const reply = await this.request({ id: ++this.sequence, type: 'detect', pixels, width, height }, [pixels], 20000);
+      const reply = await this.dispatchFrame(frame, width, height);
       if (reply.type !== 'detections') throw new Error('Respuesta de detección inválida');
       this.lastInferenceMs = Math.round(performance.now() - start);
       return reply.detections.map(prediction => ({ ...prediction, bbox: [
@@ -98,6 +96,29 @@ export class DogDetector {
         prediction.bbox[3] * frame.videoHeight / height
       ] }));
     } finally { this.inferring = false; }
+  }
+
+  private async dispatchFrame(frame: HTMLVideoElement, width: number, height: number): Promise<DetectorReply> {
+    if (typeof createImageBitmap === 'function' && typeof OffscreenCanvas !== 'undefined') {
+      try {
+        const bitmap = await createImageBitmap(frame, {
+          resizeWidth: width,
+          resizeHeight: height,
+          resizeQuality: 'low'
+        });
+        return await this.request({ id: ++this.sequence, type: 'detectBitmap', bitmap, width, height }, [bitmap], 20000);
+      } catch {
+        // Fall back to 2D canvas readback if createImageBitmap fails on this source.
+      }
+    }
+    this.canvas ??= document.createElement('canvas');
+    if (this.canvas.width !== width) this.canvas.width = width;
+    if (this.canvas.height !== height) this.canvas.height = height;
+    const ctx = this.canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) throw new Error('No se pudo capturar la imagen para analizar');
+    ctx.drawImage(frame, 0, 0, width, height);
+    const pixels = ctx.getImageData(0, 0, width, height).data.buffer as ArrayBuffer;
+    return this.request({ id: ++this.sequence, type: 'detect', pixels, width, height }, [pixels], 20000);
   }
 
   private request(message: DetectorRequest, transfer: Transferable[], timeoutMs: number): Promise<DetectorReply> {

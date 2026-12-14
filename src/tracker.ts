@@ -5,16 +5,21 @@ export interface CentroidTrackerOptions {
   maxNormalizedDistance?: number;
   /** Number of consecutive missed frames before discarding a track. */
   maxMissedFrames?: number;
-  /** Minimum detection confidence score for `dog` class. */
+  /** Minimum detection confidence score to start a new `dog` track (and fallback for `continueMinScore`). */
   minScore?: number;
+  /** Minimum detection confidence score to continue an existing `dog` track (hysteresis). */
+  continueMinScore?: number;
 }
 
 const DEFAULT_MAX_DISTANCE = 0.22;
-const DEFAULT_MAX_MISSED_FRAMES = 2;
+const DEFAULT_MAX_MISSED_FRAMES = 4;
 const DEFAULT_MIN_SCORE = 0.35;
+const DEFAULT_CONTINUE_MIN_SCORE = 0.20;
+const MIN_IOU_ASSOCIATION = 0.25;
 // A wider gate helps fast motion only after establishing a single continuously visible dog.
 // This is a positional heuristic, not individual animal identification.
-const SINGLE_DOG_FAST_DISTANCE = 0.4;
+const SINGLE_DOG_FAST_DISTANCE = 0.45;
+const VELOCITY_EMA_ALPHA = 0.65;
 
 export function normalizeDogDetections(
   detections: readonly Detection[],
@@ -53,21 +58,45 @@ export function euclideanDistance(a: Point, b: Point): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
+export function computeIoU(
+  a: readonly [number, number, number, number],
+  b: readonly [number, number, number, number]
+): number {
+  const x1 = Math.max(a[0], b[0]);
+  const y1 = Math.max(a[1], b[1]);
+  const x2 = Math.min(a[0] + a[2], b[0] + b[2]);
+  const y2 = Math.min(a[1] + a[3], b[1] + b[3]);
+  const iw = Math.max(0, x2 - x1);
+  const ih = Math.max(0, y2 - y1);
+  const inter = iw * ih;
+  if (inter <= 0) return 0;
+  const union = a[2] * a[3] + b[2] * b[3] - inter;
+  return union > 0 ? inter / union : 0;
+}
+
+function clamp01(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
 export class CentroidTracker {
   private readonly maxNormalizedDistance: number;
   private readonly maxMissedFrames: number;
   private readonly minScore: number;
+  private readonly continueMinScore: number;
   private nextId = 1;
   private tracks: Track[] = [];
+  private readonly velocities = new Map<string, Point>();
 
   constructor(options: CentroidTrackerOptions = {}) {
     this.maxNormalizedDistance = options.maxNormalizedDistance ?? DEFAULT_MAX_DISTANCE;
     this.maxMissedFrames = options.maxMissedFrames ?? DEFAULT_MAX_MISSED_FRAMES;
     this.minScore = options.minScore ?? DEFAULT_MIN_SCORE;
+    this.continueMinScore = options.continueMinScore ?? Math.min(this.minScore, DEFAULT_CONTINUE_MIN_SCORE);
   }
 
   public reset(): void {
     this.tracks = [];
+    this.velocities.clear();
     this.nextId = 1;
   }
 
@@ -76,43 +105,57 @@ export class CentroidTracker {
   }
 
   /**
-   * Updates tracks using one-to-one greedy nearest-centroid matching.
-   * Non-dog detections are ignored. Lost tracks are discarded without ID reuse.
+   * Updates tracks using velocity-predicted nearest-centroid + IoU matching and
+   * dual-threshold score hysteresis. Non-dog detections are ignored.
    */
   public update(
     detections: readonly Detection[],
     frameWidth: number,
     frameHeight: number
   ): Track[] {
-    const dogDetections = normalizeDogDetections(detections, frameWidth, frameHeight, this.minScore);
+    const dogDetections = normalizeDogDetections(detections, frameWidth, frameHeight, this.continueMinScore);
 
     if (this.tracks.length === 0) {
-      this.tracks = dogDetections.map((det) => this.createTrack(det));
+      this.tracks = dogDetections
+        .filter((det) => det.score >= this.minScore)
+        .map((det) => this.createTrack(det));
       return this.tracks;
     }
 
     interface CandidatePair {
       trackIndex: number;
       detIndex: number;
-      distance: number;
+      cost: number;
     }
 
     const pairs: CandidatePair[] = [];
     for (let ti = 0; ti < this.tracks.length; ti++) {
+      const track = this.tracks[ti];
+      const predicted = this.predictCentroid(track);
+      const singleEstablishedDog =
+        this.tracks.length === 1 &&
+        dogDetections.length === 1 &&
+        track.missedFrames === 0 &&
+        track.framesSeen >= 2;
+      const distanceLimit = singleEstablishedDog
+        ? Math.max(this.maxNormalizedDistance, SINGLE_DOG_FAST_DISTANCE)
+        : this.maxNormalizedDistance;
+
       for (let di = 0; di < dogDetections.length; di++) {
-        const distance = euclideanDistance(this.tracks[ti].centroid, dogDetections[di].centroid);
-        const singleEstablishedDog = this.tracks.length === 1 && dogDetections.length === 1 &&
-          this.tracks[ti].missedFrames === 0 && this.tracks[ti].framesSeen >= 2;
-        const distanceLimit = singleEstablishedDog
-          ? Math.max(this.maxNormalizedDistance, SINGLE_DOG_FAST_DISTANCE)
-          : this.maxNormalizedDistance;
-        if (distance <= distanceLimit) {
-          pairs.push({ trackIndex: ti, detIndex: di, distance });
+        const det = dogDetections[di];
+        const distance = euclideanDistance(predicted, det.centroid);
+        const iou = computeIoU(track.bbox, det.bbox);
+        if (distance <= distanceLimit || iou >= MIN_IOU_ASSOCIATION) {
+          pairs.push({
+            trackIndex: ti,
+            detIndex: di,
+            cost: distance - iou * 0.15
+          });
         }
       }
     }
 
-    pairs.sort((a, b) => a.distance - b.distance);
+    pairs.sort((a, b) => a.cost - b.cost);
 
     const matchedTracks = new Set<number>();
     const matchedDets = new Set<number>();
@@ -127,6 +170,18 @@ export class CentroidTracker {
 
       const prev = this.tracks[pair.trackIndex];
       const det = dogDetections[pair.detIndex];
+      const stepSpan = Math.max(1, prev.missedFrames + 1);
+      const rawVx = (det.centroid.x - prev.centroid.x) / stepSpan;
+      const rawVy = (det.centroid.y - prev.centroid.y) / stepSpan;
+      const prevVel = this.velocities.get(prev.id);
+      const velocity: Point = prevVel && prev.framesSeen >= 2
+        ? {
+            x: prevVel.x * (1 - VELOCITY_EMA_ALPHA) + rawVx * VELOCITY_EMA_ALPHA,
+            y: prevVel.y * (1 - VELOCITY_EMA_ALPHA) + rawVy * VELOCITY_EMA_ALPHA
+          }
+        : { x: rawVx, y: rawVy };
+      this.velocities.set(prev.id, velocity);
+
       updatedTracks.push({
         id: prev.id,
         centroid: det.centroid,
@@ -142,29 +197,54 @@ export class CentroidTracker {
       if (matchedTracks.has(ti)) {
         continue;
       }
-      const missed = this.tracks[ti].missedFrames + 1;
+      const prev = this.tracks[ti];
+      const missed = prev.missedFrames + 1;
       if (missed <= this.maxMissedFrames) {
         updatedTracks.push({
-          ...this.tracks[ti],
+          ...prev,
           missedFrames: missed
         });
+      } else {
+        this.velocities.delete(prev.id);
       }
     }
 
-    // Create new tracks for unmatched detections
+    // Create new tracks only for detections meeting the birth confidence threshold
     for (let di = 0; di < dogDetections.length; di++) {
       if (matchedDets.has(di)) {
         continue;
       }
-      updatedTracks.push(this.createTrack(dogDetections[di]));
+      const det = dogDetections[di];
+      if (det.score < this.minScore) {
+        continue;
+      }
+      updatedTracks.push(this.createTrack(det));
     }
 
     this.tracks = updatedTracks;
     return this.tracks;
   }
 
+  private predictCentroid(track: Track): Point {
+    if (track.framesSeen < 2) {
+      return track.centroid;
+    }
+    const vel = this.velocities.get(track.id);
+    if (!vel) {
+      return track.centroid;
+    }
+    const effectiveSteps = track.missedFrames === 0
+      ? 1
+      : 1 + Math.min(track.missedFrames, 3) * 0.75;
+    return {
+      x: clamp01(track.centroid.x + vel.x * effectiveSteps),
+      y: clamp01(track.centroid.y + vel.y * effectiveSteps)
+    };
+  }
+
   private createTrack(det: NormalizedDetection): Track {
     const id = `dog-${this.nextId++}`;
+    this.velocities.set(id, { x: 0, y: 0 });
     return {
       id,
       centroid: det.centroid,

@@ -15,7 +15,7 @@ Prototipo web para reutilizar un teléfono como cámara fija, detectar un perro 
 
 La versión 0.1.7 ejecuta COCO-SSD en el teléfono con un Web Worker y WASM. Permite elegir el sentido de salida o dibujar una línea. Guarda eventos en memoria y activa una alarma local. Dos observaciones interiores consecutivas tras el retorno del mismo perro seguido permiten silenciar la alarma y volver a avisar. El sitio está alojado en AWS Amplify Gen 3, entorno preview, us-east-2. Siguen pendientes la validación física de esta versión y los avisos remotos. Ver [pruebas y límites](docs/QA-0.1.7.md).
 
-Para un recorrido de derecha a izquierda en la imagen, pulsa **← Izquierda**. Aparecerá una línea vertical centrada con el exterior a la izquierda. Deja espacio visible a ambos lados. Comprueba que el detector indique WASM y que la velocidad avance sin aviso de análisis lento.
+Pulsa **Configurar línea** y toca los dos extremos del umbral en la imagen. Verifica que la flecha **EXTERIOR** apunte hacia fuera y usa **Cambiar lado exterior** si hace falta. Si el perro cruza de abajo hacia arriba mientras se desplaza a la izquierda, una línea horizontal con el exterior arriba sigue siendo válida. Deja espacio visible a ambos lados. Los atajos de dirección reemplazan el trazado por una línea centrada.
 
 **Demo de prueba:** https://preview-fg6i--brotherpet.amplify.app
 

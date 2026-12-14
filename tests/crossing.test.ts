@@ -28,6 +28,42 @@ function dogAt(cxNorm: number, cyNorm: number, score = 0.9): Detection[] {
 }
 
 describe('Lógica pura de tracking y cruce de línea', () => {
+  it('cuenta dos salidas diagonales hacia arriba e izquierda con una línea manual y un retorno', () => {
+    const line: LineConfiguration = {
+      a: { x: .2, y: .65 }, b: { x: .8, y: .65 }, exteriorSide: 'negative'
+    };
+    const tracker = new CentroidTracker();
+    const crossing = new CrossingDetector();
+    const path = [
+      [.84, .83], [.74, .74], [.64, .65], [.54, .56],
+      [.64, .65], [.74, .74], [.84, .83],
+      [.74, .74], [.64, .65], [.54, .56]
+    ];
+    const exits: number[] = [];
+    const entries: number[] = [];
+    path.forEach(([x, y], i) => {
+      const tracks = tracker.update(dogAt(x, y), FRAME_W, FRAME_H);
+      const events = crossing.evaluate(tracks, line, i * 150);
+      events.forEach(() => exits.push(i));
+      crossing.getConfirmedEntries().forEach(() => entries.push(i));
+    });
+    expect(exits).toEqual([3, 9]);
+    expect(entries).toEqual([6]);
+  });
+
+  it('dos observaciones aisladas arriba de la línea no acreditan una salida', () => {
+    const line: LineConfiguration = {
+      a: { x: .2, y: .65 }, b: { x: .8, y: .65 }, exteriorSide: 'negative'
+    };
+    const tracker = new CentroidTracker();
+    const crossing = new CrossingDetector();
+    const samples = [dogAt(.70, .58), [], [], [], [], [], dogAt(.54, .60)];
+    const exits = samples.flatMap((detections, i) =>
+      crossing.evaluate(tracker.update(detections, FRAME_W, FRAME_H), line, i * 4500)
+    );
+    expect(exits).toEqual([]);
+  });
+
   it.each(directions)('registra dos salidas hacia %s y un retorno sin alarma', direction => {
     const line = centeredLine(direction);
     const tracker = new CentroidTracker();
@@ -168,7 +204,7 @@ describe('Lógica pura de tracking y cruce de línea', () => {
     expect(crossing.evaluate(tracks, LINE, 1400)).toEqual([]);
   });
 
-  it('no infiere cruce al recuperar un track tras una detección perdida con opciones por defecto', () => {
+  it('conserva el historial de lado ante una pérdida breve de detección y emite la salida al cruzar', () => {
     const tracker = new CentroidTracker();
     const crossing = new CrossingDetector();
     crossing.evaluate(tracker.update(dogAt(0.5, 0.42), FRAME_W, FRAME_H), LINE, 1000);
@@ -177,7 +213,48 @@ describe('Lógica pura de tracking y cruce de línea', () => {
     expect(crossing.evaluate(missing, LINE, 1100)).toEqual([]);
     const recovered = tracker.update(dogAt(0.5, 0.58), FRAME_W, FRAME_H);
     expect(recovered[0].id).toBe('dog-1');
-    expect(crossing.evaluate(recovered, LINE, 1200)).toEqual([]);
+    expect(crossing.evaluate(recovered, LINE, 1200)).toHaveLength(1);
+  });
+
+  it('usa predicción de velocidad para mantener un perro rápido tras un frame perdido', () => {
+    const tracker = new CentroidTracker();
+    const crossing = new CrossingDetector();
+    crossing.evaluate(tracker.update(dogAt(0.5, 0.25), FRAME_W, FRAME_H), LINE, 1000);
+    crossing.evaluate(tracker.update(dogAt(0.5, 0.41), FRAME_W, FRAME_H), LINE, 1120);
+    // Detector drops 1 frame right as the dog crosses the line at ~0.16/frame
+    const missing = tracker.update([], FRAME_W, FRAME_H);
+    expect(missing[0].missedFrames).toBe(1);
+    crossing.evaluate(missing, LINE, 1240);
+    const recovered = tracker.update(dogAt(0.5, 0.72), FRAME_W, FRAME_H);
+    expect(recovered.filter((t) => t.missedFrames === 0)[0].id).toBe('dog-1');
+    expect(crossing.evaluate(recovered, LINE, 1360)).toHaveLength(1);
+  });
+
+  it('mantiene un track ya establecido con confianza intermedia (0.22) pero rechaza un track nuevo con esa confianza', () => {
+    const tracker = new CentroidTracker();
+    // Low confidence alone does not start a new track
+    expect(tracker.update(dogAt(0.5, 0.40, 0.22), FRAME_W, FRAME_H)).toHaveLength(0);
+    // Normal confidence starts track, then low confidence maintains it across blur
+    const started = tracker.update(dogAt(0.5, 0.40, 0.75), FRAME_W, FRAME_H);
+    expect(started).toHaveLength(1);
+    const continued = tracker.update(dogAt(0.5, 0.45, 0.22), FRAME_W, FRAME_H);
+    expect(continued).toHaveLength(1);
+    expect(continued[0].id).toBe('dog-1');
+    expect(continued[0].missedFrames).toBe(0);
+  });
+
+  it('confirma el retorno al interior aunque haya un frame intermedio en la banda neutral', () => {
+    const tracker = new CentroidTracker();
+    const crossing = new CrossingDetector({ hysteresisBand: 0.025 });
+    crossing.evaluate(tracker.update(dogAt(0.5, 0.40), FRAME_W, FRAME_H), LINE, 1000);
+    expect(crossing.evaluate(tracker.update(dogAt(0.5, 0.60), FRAME_W, FRAME_H), LINE, 1200)).toHaveLength(1);
+    // First interior frame
+    crossing.evaluate(tracker.update(dogAt(0.5, 0.44), FRAME_W, FRAME_H), LINE, 1400);
+    // Brief neutral jitter near the line (y = 0.49)
+    crossing.evaluate(tracker.update(dogAt(0.5, 0.49), FRAME_W, FRAME_H), LINE, 1500);
+    // Second interior frame confirms return
+    crossing.evaluate(tracker.update(dogAt(0.5, 0.42), FRAME_W, FRAME_H), LINE, 1600);
+    expect(crossing.getConfirmedEntries()).toEqual(['dog-1']);
   });
 
   it('ignora detecciones que no sean de clase dog', () => {

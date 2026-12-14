@@ -15,7 +15,12 @@ class FakeWorker {
     this.lastRequest = request;
     if (request.type === 'detect' && this.holdDetection) return;
     const reply: DetectorReply = request.type === 'load'
-      ? { id: request.id, type: 'ready', backend: request.backend }
+      ? {
+          id: request.id,
+          type: 'ready',
+          backend: request.backend === 'auto' ? 'webgl' : request.backend,
+          modelBase: request.modelBase ?? 'lite_mobilenet_v2'
+        }
       : { id: request.id, type: 'detections', detections: [{ bbox: [10, 20, 30, 40], score: .9, class: 'dog' }] };
     queueMicrotask(() => this.onmessage?.({ data: reply } as MessageEvent<DetectorReply>));
   }

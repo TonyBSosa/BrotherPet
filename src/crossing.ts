@@ -173,9 +173,8 @@ export class CrossingDetector {
     const events: ExitEvent[] = [];
 
     for (const track of activeTracks) {
-      // Only evaluate tracks that were actually seen in this frame
+      // Preserve side history across brief missed frames; only evaluate when actually observed.
       if (track.missedFrames > 0) {
-        this.trackStates.delete(track.id);
         continue;
       }
 
@@ -193,7 +192,6 @@ export class CrossingDetector {
       }
 
       if (side === 'neutral') {
-        prevState.interiorFrames = 0;
         // Stay on previous committed side inside the hysteresis deadband
         continue;
       }
