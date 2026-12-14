@@ -8,9 +8,15 @@
   <body>
     <main class="app">
       <header class="app-header">
-        <div>
-          <h1>brotherPet</h1>
-          <p class="subtitle">Detección local + aviso en AWS · Prueba 0.3.0</p>
+        <div class="brand-wrap">
+          <div class="brand-badge" aria-hidden="true">🐾</div>
+          <div>
+            <div class="brand-title-row">
+              <h1>brotherPet</h1>
+              <a href="/presentacion/" class="brand-link">Presentación</a>
+            </div>
+            <p class="subtitle">Vigilancia local con IA en el navegador + aviso en AWS · 0.3.0</p>
+          </div>
         </div>
         <button id="toggle-btn" type="button" class="btn btn-primary">Iniciar vigilancia</button>
       </header>
@@ -92,37 +98,43 @@
         <button id="flip-side-btn" type="button" class="btn btn-secondary">Cambiar lado exterior</button>
         <button id="test-alarm-btn" type="button" class="btn btn-secondary">Probar alarma</button>
         <button id="silence-alarm-btn" type="button" class="btn btn-secondary">Silenciar alarma</button>
-        <a href="?backend=wasm" class="btn btn-secondary">Reiniciar en modo fluido</a>
 
-        <label class="control-field" for="suppression-input">
-          <span>Supresión (s)</span>
-          <input id="suppression-input" type="number" min="0" max="60" step="1" value="5" />
-        </label>
+        <details class="advanced-settings">
+          <summary>Ajustes avanzados del detector</summary>
+          <div class="advanced-grid">
+            <a href="?backend=wasm" class="btn btn-secondary">Reiniciar en modo fluido</a>
 
-        <label class="control-field" for="backend-select">
-          <span>Backend TF.js</span>
-          <select id="backend-select">
-            <option value="auto" selected>Automático (GPU → WASM)</option>
-            <option value="wasm">WASM (CPU rápida)</option>
-            <option value="webgl">GPU (WebGL)</option>
-          </select>
-        </label>
+            <label class="control-field" for="suppression-input">
+              <span>Supresión (s)</span>
+              <input id="suppression-input" type="number" min="0" max="60" step="1" value="5" />
+            </label>
 
-        <label class="control-field" for="model-select">
-          <span>Modelo detector</span>
-          <select id="model-select">
-            <option value="mobilenet_v2" selected>Preciso (MobileNet V2)</option>
-            <option value="lite_mobilenet_v2">Rápido (Lite V2)</option>
-          </select>
-        </label>
+            <label class="control-field" for="backend-select">
+              <span>Backend TF.js</span>
+              <select id="backend-select">
+                <option value="auto" selected>Automático (GPU → WASM)</option>
+                <option value="wasm">WASM (CPU rápida)</option>
+                <option value="webgl">GPU (WebGL)</option>
+              </select>
+            </label>
 
-        <label class="control-field" for="roi-select">
-          <span>Enfoque</span>
-          <select id="roi-select">
-            <option value="line" selected>Cerca de la línea (ROI)</option>
-            <option value="full">Imagen completa</option>
-          </select>
-        </label>
+            <label class="control-field" for="model-select">
+              <span>Modelo detector</span>
+              <select id="model-select">
+                <option value="mobilenet_v2" selected>Preciso (MobileNet V2)</option>
+                <option value="lite_mobilenet_v2">Rápido (Lite V2)</option>
+              </select>
+            </label>
+
+            <label class="control-field" for="roi-select">
+              <span>Enfoque</span>
+              <select id="roi-select">
+                <option value="line" selected>Cerca de la línea (ROI)</option>
+                <option value="full">Imagen completa</option>
+              </select>
+            </label>
+          </div>
+        </details>
       </section>
 
       <section class="metrics-bar" aria-label="Métricas de rendimiento">

@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>brotherPet — Vigilancia local para tu mascota</title>
+  <style>
+    /* ── Reset y tokens ─────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --accent: #4f8ef7;
+      --accent2: #38c96a;
+      --warn: #f7a94f;
+      --text: #e8eaf0;
+      --muted: #8a8fa8;
+      --radius: 12px;
+      --gap: 1.5rem;
+      font-size: 16px;
+    }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* ── Tipografía ──────────────────────────────────────────── */
+    h1 { font-size: clamp(1.6rem, 5vw, 2.6rem); font-weight: 800; letter-spacing: -0.02em; }
+    h2 { font-size: clamp(1.1rem, 3vw, 1.5rem); font-weight: 700; margin-bottom: 0.75rem; color: var(--accent); }
+    h3 { font-size: 1rem; font-weight: 600; margin-bottom: 0.4rem; color: var(--accent2); }
+    p  { margin-bottom: 0.9rem; color: var(--text); }
+    p:last-child { margin-bottom: 0; }
+    a  { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 0.85em;
+      background: var(--surface2);
+      padding: 0.1em 0.4em;
+      border-radius: 4px;
+    }
+
+    /* ── Layout ─────────────────────────────────────────────── */
+    header {
+      background: linear-gradient(135deg, #1a1d27 0%, #0f1117 60%);
+      border-bottom: 1px solid #2a2e45;
+      padding: clamp(2rem, 6vw, 4rem) var(--gap);
+      text-align: center;
+    }
+    header .tagline {
+      font-size: clamp(0.9rem, 2.5vw, 1.1rem);
+      color: var(--muted);
+      margin-top: 0.5rem;
+    }
+    header .cta {
+      display: inline-block;
+      margin-top: 1.5rem;
+      padding: 0.7rem 1.6rem;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 1rem;
+      transition: opacity .15s;
+    }
+    header .cta:hover { opacity: .85; text-decoration: none; }
+
+    main {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: var(--gap);
+      display: flex;
+      flex-direction: column;
+      gap: calc(var(--gap) * 1.8);
+    }
+
+    section { display: flex; flex-direction: column; }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: var(--gap);
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid #2a2e45;
+      border-radius: var(--radius);
+      padding: 1.25rem;
+    }
+    .card .icon {
+      font-size: 2rem;
+      margin-bottom: 0.5rem;
+      display: block;
+    }
+
+    /* ── Flujo paso a paso ───────────────────────────────────── */
+    .steps { display: flex; flex-direction: column; gap: 0.75rem; }
+    .step {
+      display: flex;
+      align-items: flex-start;
+      gap: 1rem;
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      border-left: 3px solid var(--accent);
+    }
+    .step-num {
+      font-size: 1.3rem;
+      font-weight: 800;
+      color: var(--accent);
+      min-width: 2rem;
+      line-height: 1;
+    }
+
+    /* ── AWS ─────────────────────────────────────────────────── */
+    .aws-box {
+      background: var(--surface);
+      border: 1px solid #2a2e45;
+      border-radius: var(--radius);
+      padding: 1.25rem;
+    }
+    .aws-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-top: 0.75rem;
+    }
+    .badge {
+      background: var(--surface2);
+      border-radius: 999px;
+      padding: 0.25rem 0.9rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--accent);
+    }
+    .badge.proposed {
+      color: var(--warn);
+      border: 1px dashed var(--warn);
+      background: transparent;
+    }
+
+    /* ── Límites ─────────────────────────────────────────────── */
+    .limits-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .limits-list li {
+      padding: 0.6rem 1rem;
+      background: var(--surface);
+      border-radius: 8px;
+      font-size: 0.93rem;
+      color: var(--muted);
+    }
+    .limits-list li::before {
+      content: "⚠ ";
+      color: var(--warn);
+    }
+
+    /* ── Footer ─────────────────────────────────────────────── */
+    footer {
+      border-top: 1px solid #2a2e45;
+      padding: 1.5rem var(--gap);
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    /* ── Responsive ─────────────────────────────────────────── */
+    @media (max-width: 480px) {
+      .step { flex-direction: column; gap: 0.4rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🐾 brotherPet</h1>
+  <p class="tagline">Reutiliza un teléfono para vigilar la puerta de tu mascota. Sin cámaras nuevas, sin suscripciones, sin enviar video.</p>
+  <a class="cta" href="/">Abrir panel de vigilancia</a>
+</header>
+
+<main>
+
+  <!-- Problema -->
+  <section>
+    <h2>El problema</h2>
+    <div class="cards">
+      <div class="card">
+        <span class="icon">🚪</span>
+        <h3>Puertas sin vigilar</h3>
+        <p>Una puerta trasera o una reja con vista al jardín puede quedar abierta sin que nadie lo note. El perro sale y nadie recibe aviso.</p>
+      </div>
+      <div class="card">
+        <span class="icon">📱</span>
+        <h3>Teléfonos en cajones</h3>
+        <p>La mayoría de los hogares tiene un teléfono viejo sin uso. brotherPet lo convierte en una cámara de vigilancia sin instalar nada.</p>
+      </div>
+      <div class="card">
+        <span class="icon">🔒</span>
+        <h3>Privacidad primero</h3>
+        <p>Las imágenes nunca salen del teléfono. No hay cuenta que crear, ni servidor que reciba video, ni servicio en la nube que procese tus imágenes.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Cómo funciona -->
+  <section>
+    <h2>Cómo funciona</h2>
+    <div class="steps">
+      <div class="step">
+        <span class="step-num">1</span>
+        <div>
+          <h3>Abre la página en el teléfono</h3>
+          <p>Entra a la URL del panel desde el navegador del teléfono fijo. La cámara trasera se activa con tu permiso.</p>
+        </div>
+      </div>
+      <div class="step">
+        <span class="step-num">2</span>
+        <div>
+          <h3>Traza la línea de salida</h3>
+          <p>Toca dos puntos sobre la imagen para definir el límite. Luego indica cuál lado es el exterior. La línea se guarda mientras la sesión esté activa.</p>
+        </div>
+      </div>
+      <div class="step">
+        <span class="step-num">3</span>
+        <div>
+          <h3>El modelo analiza las imágenes</h3>
+          <p>COCO-SSD es un detector preentrenado que se descarga desde la CDN de TensorFlow (~18 MB) y corre completamente en el teléfono. La descarga puede repetirse si el navegador no tiene los pesos en caché. Las imágenes se analizan a una frecuencia que depende del hardware del dispositivo; no hay una cifra fija.</p>
+        </div>
+      </div>
+      <div class="step">
+        <span class="step-num">4</span>
+        <div>
+          <h3>Se detecta el cruce</h3>
+          <p>Cuando el centro del recuadro del perro cruza la línea de interior a exterior, se genera un evento. Se requiere que el perro haya sido visto en el interior primero.</p>
+        </div>
+      </div>
+      <div class="step">
+        <span class="step-num">5</span>
+        <div>
+          <h3>Suena la alarma</h3>
+          <p>Una alarma audible se reproduce en el teléfono (aproximadamente 4 segundos por ciclo). El evento queda registrado con hora e identificador. No se genera una nueva alarma de salida hasta que el detector confirme que el perro volvió al interior con al menos dos detecciones en ese lado. Si el perro desaparece del encuadre sin ser visto volviendo, el sistema no registra el retorno.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Detector -->
+  <section>
+    <h2>El detector</h2>
+    <div class="aws-box">
+      <p><strong>COCO-SSD</strong> es un modelo de detección de objetos preentrenado sobre el conjunto de datos COCO (80 clases, incluida la clase <code>dog</code>). Se sirve como pesos de TensorFlow.js desde la CDN oficial de TensorFlow.</p>
+      <p>Licencia: Apache 2.0. Tamaño de descarga: ~18.56 MB. La descarga ocurre la primera vez que se carga la aplicación en un navegador; puede repetirse si el navegador no conserva los pesos en caché. Se ejecuta en el navegador usando WebGL o CPU según disponibilidad del dispositivo. No se entrena ni ajusta.</p>
+      <p>El modelo detecta perros; no identifica individuos ni aprende de las imágenes que ve.</p>
+    </div>
+  </section>
+
+  <!-- AWS -->
+  <section>
+    <h2>Papel de AWS</h2>
+    <div class="aws-box">
+      <h3>Implementado en us-east-2</h3>
+      <div class="aws-row">
+        <span class="badge">AWS Amplify Gen 3</span>
+        <span class="badge">Amazon API Gateway</span>
+        <span class="badge">AWS Lambda</span>
+        <span class="badge">Amazon DynamoDB</span>
+        <span class="badge">Modo Cuidador</span>
+      </div>
+      <p style="margin-top:0.75rem">AWS Amplify Gen 3 sirve la aplicación por HTTPS. Cuando el teléfono cámara detecta una salida o retorno, envía únicamente un evento JSON ligero a <strong>API Gateway + Lambda</strong>, que lo almacena en <strong>DynamoDB</strong> (con TTL automático de 7 días). El segundo teléfono en <strong>Modo Cuidador</strong> consulta esa sala cada 2 segundos para sonar y mostrar el historial sin recibir imágenes.</p>
+    </div>
+  </section>
+
+  <!-- Privacidad -->
+  <section>
+    <h2>Privacidad</h2>
+    <div class="cards">
+      <div class="card">
+        <span class="icon">📵</span>
+        <h3>Sin transmisión</h3>
+        <p>Ningún fotograma ni fragmento de video sale del teléfono. La inferencia ocurre localmente con la API Web del navegador.</p>
+      </div>
+      <div class="card">
+        <span class="icon">🧠</span>
+        <h3>Sin aprendizaje</h3>
+        <p>El modelo no se actualiza con las imágenes que procesa. No hay perfil ni historial asociado a tu mascota.</p>
+      </div>
+      <div class="card">
+        <span class="icon">🗑️</span>
+        <h3>Solo eventos mínimos</h3>
+        <p>A DynamoDB solo viajan eventos JSON pequeños (<code>dog_exit</code> / <code>dog_return</code>) con expiración automática a 7 días. Jamás se suben fotos ni video.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Estado y límites -->
+  <section>
+    <h2>Estado actual y límites</h2>
+    <ul class="limits-list">
+      <li>La vigilancia se pausa si la pestaña queda en segundo plano. El teléfono debe estar en primer plano con la pantalla encendida.</li>
+      <li>El detector usa posición, no identidad. Si hay dos perros similares en cuadro, puede confundir su seguimiento.</li>
+      <li>Un cruce que ocurra completamente entre dos imágenes analizadas no se detecta. La frecuencia de análisis depende del hardware.</li>
+      <li>La alarma de audio requiere un gesto previo del usuario en Chromium para Android. Dura aproximadamente 4 segundos por ciclo; no es continua.</li>
+      <li>El retorno del perro se confirma solo cuando el detector lo ve volver al interior. Si el perro desaparece del encuadre sin ser detectado en ese lado, el sistema no registra el retorno.</li>
+      <li>La integración con AWS (API Gateway, Lambda, DynamoDB) sincroniza eventos JSON entre teléfonos; si falta internet, los eventos se encolan localmente y se reenvían al reconectar.</li>
+      <li>Validado en pruebas físicas con Huawei Mate 50 Pro (cámara) y Samsung A56 (cámara y cuidador) usando MobileNet V2, WebGL/WASM en Web Worker y recorte ROI.</li>
+      <li>No está pensado para prevenir escapes; es una herramienta de apoyo al cuidado.</li>
+    </ul>
+  </section>
+
+</main>
+
+<footer>
+  <p>brotherPet · Prototipo · Hackatón Código Facilito + AWS · Diciembre 2026</p>
+  <p>El detector COCO-SSD es propiedad de sus autores y se distribuye bajo Apache 2.0. No hemos entrenado ni modificado el modelo.</p>
+</footer>
+
+</body>
+</html>

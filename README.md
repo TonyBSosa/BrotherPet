@@ -1,25 +1,39 @@
 # brotherPet
 
-Prototipo web para reutilizar un teléfono como cámara fija, detectar un perro que cruza una salida y avisar a su cuidador.
+Prototipo web para reutilizar un teléfono como cámara fija, detectar cuándo un perro cruza o entra en la zona exterior y avisar al cuidador en un segundo teléfono mediante AWS, manteniendo el procesamiento de video 100% local en el dispositivo.
 
-## Primer entregable
+**Demo en producción (HTTPS):** https://brotherpet.amplify.app  
+**Presentación:** https://brotherpet.amplify.app/presentacion/
 
-- Cámara del Huawei Mate 50 Pro desde una página HTTPS abierta en primer plano.
-- Detector de perros preentrenado ejecutado en el dispositivo.
-- Línea configurable con dirección de salida y control de alertas duplicadas.
-- Alarma local y aviso en un segundo dispositivo.
-- Registro de eventos y estado de conexión en AWS.
-- Video procesado localmente; sin transmisión remota en el MVP.
+## Qué hace (versión 0.3.0)
 
-## Estado
+- **Detección local sin subir video:** ejecuta COCO-SSD (`MobileNet V2` por defecto, con opción `Lite V2`) dentro de un **Web Worker** usando **WebGL2 (`OffscreenCanvas`)** o **WASM** automático, transferencia `ImageBitmap` y recorte **ROI** centrado en la línea.
+- **Línea y zona configurables:** arranca con **EXTERIOR arriba** e **INTERIOR abajo**, permite trazar manualmente cualquier línea con 2 toques (`Configurar línea`), invertir el lado exterior (`Cambiar lado exterior`) o usar los 4 atajos de dirección.
+- **Alarma y retorno:** alerta al cruzar `INTERIOR → EXTERIOR` o al permanecer 2 cuadros en la zona `EXTERIOR`, evita duplicados, reconoce el retorno con 2 detecciones en `INTERIOR`, silencia la alarma y rearma para nuevas salidas.
+- **Aviso al cuidador en AWS:** el teléfono **Cámara** envía solo eventos JSON mínimos (`dog_exit` / `dog_return`) a **Amazon API Gateway + AWS Lambda + Amazon DynamoDB** (con cola offline en `localStorage` y TTL de 7 días). El segundo teléfono en **Modo Cuidador** (`?mode=caregiver&room=casa-1`) consulta esa sala cada 2 s, muestra el historial y reproduce la alarma.
 
-La versión 0.1.7 ejecuta COCO-SSD en el teléfono con un Web Worker y WASM. Permite elegir el sentido de salida o dibujar una línea. Guarda eventos en memoria y activa una alarma local. Dos observaciones interiores consecutivas tras el retorno del mismo perro seguido permiten silenciar la alarma y volver a avisar. El sitio está alojado en AWS Amplify Gen 3, entorno preview, us-east-2. Siguen pendientes la validación física de esta versión y los avisos remotos. Ver [pruebas y límites](docs/QA-0.1.7.md).
+## Arquitectura implementada
 
-Pulsa **Configurar línea** y toca los dos extremos del umbral en la imagen. Verifica que la flecha **EXTERIOR** apunte hacia fuera y usa **Cambiar lado exterior** si hace falta. Si el perro cruza de abajo hacia arriba mientras se desplaza a la izquierda, una línea horizontal con el exterior arriba sigue siendo válida. Deja espacio visible a ambos lados. Los atajos de dirección reemplazan el trazado por una línea centrada.
+```text
+Teléfono Cámara (Huawei Mate 50 Pro)
+  └─ Cámara 720p → Recorte ROI → Web Worker (TF.js COCO-SSD MobileNet V2, WebGL/WASM)
+       └─ Alarma local (Web Audio) + Cola offline → POST /events (JSON mínimo)
+                                                       │
+                                                       ▼
+AWS (us-east-2)
+  ├─ AWS Amplify Gen 3 (hosting HTTPS estático)
+  ├─ Amazon API Gateway HTTP API (brotherpet-api)
+  ├─ AWS Lambda nodejs20.x (brotherpet-events-api)
+  └─ Amazon DynamoDB (brotherpet-events, PAY_PER_REQUEST, TTL 7 días)
+                                                       │
+                                                       ▼
+Teléfono Cuidador (Samsung A56)
+  └─ Modo Cuidador → GET /events?roomId=... (cada 2 s) → Alarma remota + Historial
+```
 
-**Demo de prueba:** https://preview-fg6i--brotherpet.amplify.app
+Ver también [diagrama de arquitectura](docs/arquitectura.mmd).
 
-## Ejecutar
+## Ejecutar localmente
 
 Requiere Node.js y npm.
 
@@ -28,7 +42,7 @@ npm ci
 npm run dev
 ```
 
-La cámara funciona en localhost en la computadora; para abrir desde el Huawei se requiere un origen HTTPS confiable. Una dirección HTTP de la red local no sustituye HTTPS.
+Para pruebas de calidad y compilación:
 
 ```sh
 npm run typecheck
@@ -36,25 +50,21 @@ npm test
 npm run build
 ```
 
-La primera carga descarga los pesos del detector (~18.56 MB según el registro de implementación). Las imágenes se procesan en el dispositivo. La vigilancia se pausa si la pestaña queda oculta. Cambiar la línea reinicia el seguimiento.
+La cámara funciona en `localhost`; en teléfonos físicos requiere origen HTTPS confiable (provisto por AWS Amplify Gen 3).
 
-## Arquitectura propuesta
+## Documentación y contribución de Kiro
 
-Teléfono (cámara y detección local) → API Gateway + Lambda → DynamoDB → panel del cuidador.
+- [Contribución real de Kiro](docs/KIRO-CONTRIBUCION.md)
+- [Especificación del flujo 1 (Kiro)](docs/SPEC-FLUJO-1.md)
+- [Guión de demo](docs/GUION-DEMO.md)
+- [Checklist de entrega](docs/ENTREGA.md)
+- [Diagnóstico y mejoras de detección/tracking](docs/DIAGNOSTICO-MEJORAS.md)
 
-Hosting propuesto: AWS Amplify Hosting. La selección final depende de pruebas y acceso a la cuenta AWS. No se promete recepción de avisos con el receptor bloqueado hasta comprobarla.
+## Validación y limitaciones
 
-## Documentación
-
-- [Contexto y plan](docs/PLAN.md)
-- [Primera tarea para Kiro y Antigravity](docs/PRIMERA-TAREA.md)
-
-## Hackatón
-
-[Código Facilito + AWS](https://codigofacilito.com/aws/hackathon). La convocatoria pide construir con ayuda de Kiro. Se documentará su contribución real; crear archivos de especificación no sustituye utilizar la herramienta.
-
-Según el transcript revisado en el chat previo, la entrega incluye repositorio público, README, demo funcional y un único video de máximo cinco minutos. Confirmar avisos finales y formulario en el canal oficial.
-
-## Limitaciones
-
-Prototipo de apoyo al cuidado de mascotas. Necesita visibilidad del cruce, cámara fija y navegador activo. Las latencias y tasas de detección se publicarán después de medirlas.
+- **Pruebas automatizadas:** `npm test` (35 pruebas unitarias y de integración), `npm run typecheck` y `npm run build` aprobados.
+- **Pruebas físicas reales:** validado en **Huawei Mate 50 Pro** (cámara) y **Samsung A56** (cámara y modo cuidador) con salida, alarma en ambos teléfonos, historial en DynamoDB y silencio al retorno.
+- **Limitaciones honestas:**
+  - La vigilancia en Cámara y la escucha en Cuidador requieren que la pestaña esté abierta en primer plano con pantalla activa; si se bloquea el teléfono o pasa a segundo plano, el navegador pausa audio, cámara y consultas.
+  - El detector usa modelo preentrenado (no identifica perros individuales) y depende de iluminación/ángulo razonables; el contraluz extremo reduce la tasa de detección.
+  - Prototipo de apoyo al cuidado de mascotas; no sustituye barreras físicas ni previene escapes por sí solo.
