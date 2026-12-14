@@ -241,12 +241,12 @@ export class CrossingDetector {
       }
       if (side === 'interior') {
         prevState.exteriorFrames = 0;
+        prevState.alertedInExterior = false;
         prevState.interiorFrames++;
         if (prevState.returnPending && prevState.interiorFrames >= 2) {
           this.suppressedUntil.delete(track.id);
           this.confirmedEntries.push(track.id);
           prevState.returnPending = false;
-          prevState.alertedInExterior = false;
         }
         prevState.committedSide = 'interior';
         prevState.committedPoint = { ...track.centroid };

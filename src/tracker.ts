@@ -156,7 +156,10 @@ export class CentroidTracker {
 
       for (let di = 0; di < dogDetections.length; di++) {
         const det = dogDetections[di];
-        const distance = euclideanDistance(predicted, det.centroid);
+        const distance = Math.min(
+          euclideanDistance(predicted, det.centroid),
+          euclideanDistance(track.centroid, det.centroid)
+        );
         const iou = computeIoU(track.bbox, det.bbox);
         if (distance <= distanceLimit || iou >= MIN_IOU_ASSOCIATION) {
           pairs.push({
