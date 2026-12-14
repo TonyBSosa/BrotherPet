@@ -257,6 +257,22 @@ describe('Lógica pura de tracking y cruce de línea', () => {
     expect(crossing.getConfirmedEntries()).toEqual(['dog-1']);
   });
 
+  it('alerta si el perro permanece en la zona EXTERIOR (2 cuadros) aunque no se haya visto el cruce, sin duplicar', () => {
+    const tracker = new CentroidTracker();
+    const crossing = new CrossingDetector({ hysteresisBand: 0.025, suppressionWindowMs: 5000 });
+    // Frame 1 directly in exterior: not yet alerted
+    expect(crossing.evaluate(tracker.update(dogAt(0.5, 0.70), FRAME_W, FRAME_H), LINE, 1000)).toEqual([]);
+    // Frame 2 still in exterior: emits 1 event
+    expect(crossing.evaluate(tracker.update(dogAt(0.5, 0.72), FRAME_W, FRAME_H), LINE, 1200)).toHaveLength(1);
+    // Frame 3 still in exterior: does not duplicate
+    expect(crossing.evaluate(tracker.update(dogAt(0.5, 0.74), FRAME_W, FRAME_H), LINE, 1400)).toEqual([]);
+    // Returns to interior (2 frames) and re-appears in exterior: alerts again
+    crossing.evaluate(tracker.update(dogAt(0.5, 0.35), FRAME_W, FRAME_H), LINE, 1600);
+    crossing.evaluate(tracker.update(dogAt(0.5, 0.32), FRAME_W, FRAME_H), LINE, 1800);
+    expect(crossing.getConfirmedEntries()).toEqual(['dog-1']);
+    expect(crossing.evaluate(tracker.update(dogAt(0.5, 0.70), FRAME_W, FRAME_H), LINE, 2000)).toHaveLength(1);
+  });
+
   it('sostiene un perro ya seguido si COCO-SSD lo confunde brevemente con otro cuadrúpedo al cruzar, pero nunca inicia con cat', () => {
     const tracker = new CentroidTracker();
     const crossing = new CrossingDetector();

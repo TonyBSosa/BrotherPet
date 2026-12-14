@@ -15,7 +15,9 @@ interface TrackCrossingState {
   committedSide: 'interior' | 'exterior' | null;
   committedPoint: Point | null;
   interiorFrames: number;
+  exteriorFrames: number;
   returnPending: boolean;
+  alertedInExterior: boolean;
 }
 
 const DEFAULT_HYSTERESIS_BAND = 0.025;
@@ -213,7 +215,9 @@ export class CrossingDetector {
           committedSide: side === 'neutral' ? null : side,
           committedPoint: side === 'neutral' ? null : { ...track.centroid },
           interiorFrames: side === 'interior' ? 1 : 0,
-          returnPending: false
+          exteriorFrames: side === 'exterior' ? 1 : 0,
+          returnPending: false,
+          alertedInExterior: false
         });
         continue;
       }
@@ -227,6 +231,7 @@ export class CrossingDetector {
         prevState.committedSide = side;
         prevState.committedPoint = { ...track.centroid };
         prevState.interiorFrames = side === 'interior' ? 1 : 0;
+        prevState.exteriorFrames = side === 'exterior' ? 1 : 0;
         continue;
       }
 
@@ -235,49 +240,52 @@ export class CrossingDetector {
         prevState.interiorFrames = 0;
       }
       if (side === 'interior') {
+        prevState.exteriorFrames = 0;
         prevState.interiorFrames++;
         if (prevState.returnPending && prevState.interiorFrames >= 2) {
           this.suppressedUntil.delete(track.id);
           this.confirmedEntries.push(track.id);
           prevState.returnPending = false;
+          prevState.alertedInExterior = false;
         }
-      } else {
-        prevState.interiorFrames = 0;
-        prevState.returnPending = false;
-      }
-
-      if (prevState.committedSide === 'interior' && side === 'exterior') {
-        const [extA, extB] = extendSegment(line.a, line.b, SEGMENT_ENDPOINT_MARGIN);
-        const crossedSegment =
-          prevState.committedPoint !== null &&
-          segmentsIntersect(prevState.committedPoint, track.centroid, extA, extB);
-
-        prevState.committedSide = 'exterior';
+        prevState.committedSide = 'interior';
         prevState.committedPoint = { ...track.centroid };
-
-        if (crossedSegment) {
-          const suppressUntil = this.suppressedUntil.get(track.id) ?? 0;
-          if (nowMs >= suppressUntil) {
-            this.suppressedUntil.set(track.id, nowMs + this.suppressionWindowMs);
-            events.push({
-              eventType: 'dog_exit',
-              trackId: track.id,
-              timestamp: new Date(nowMs).toISOString(),
-              crossingId: this.createId(),
-              confidence: Number(track.score.toFixed(4))
-            });
-          } else {
-            this.lastIgnoredReason = 'suppressed';
-          }
-        } else {
-          this.lastIgnoredReason = 'outside_segment';
-        }
         continue;
       }
 
-      // Same side or exterior -> interior (entry: no event)
-      prevState.committedSide = side;
+      // side === 'exterior'
+      prevState.interiorFrames = 0;
+      prevState.returnPending = false;
+      prevState.exteriorFrames++;
+
+      const transitionedFromInterior = prevState.committedSide === 'interior';
+      const [extA, extB] = extendSegment(line.a, line.b, SEGMENT_ENDPOINT_MARGIN);
+      const crossedSegment =
+        transitionedFromInterior &&
+        prevState.committedPoint !== null &&
+        segmentsIntersect(prevState.committedPoint, track.centroid, extA, extB);
+
+      prevState.committedSide = 'exterior';
       prevState.committedPoint = { ...track.centroid };
+
+      if (!prevState.alertedInExterior && (crossedSegment || prevState.exteriorFrames >= 2)) {
+        const suppressUntil = this.suppressedUntil.get(track.id) ?? 0;
+        if (nowMs >= suppressUntil) {
+          this.suppressedUntil.set(track.id, nowMs + this.suppressionWindowMs);
+          prevState.alertedInExterior = true;
+          events.push({
+            eventType: 'dog_exit',
+            trackId: track.id,
+            timestamp: new Date(nowMs).toISOString(),
+            crossingId: this.createId(),
+            confidence: Number(track.score.toFixed(4))
+          });
+        } else {
+          this.lastIgnoredReason = 'suppressed';
+        }
+      } else if (transitionedFromInterior && !crossedSegment) {
+        this.lastIgnoredReason = 'outside_segment';
+      }
     }
 
     return events;

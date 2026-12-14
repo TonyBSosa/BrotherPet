@@ -119,9 +119,9 @@ function watchAnalysis(): void {
 const overlay = new OverlayController(
   canvasEl,
   {
-    a: { x: 0.2, y: 0.65 },
-    b: { x: 0.8, y: 0.65 },
-    exteriorSide: 'positive'
+    a: { x: 0.05, y: 0.5 },
+    b: { x: 0.95, y: 0.5 },
+    exteriorSide: 'negative'
   },
   () => {
     lineRevision++;
