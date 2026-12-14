@@ -44,16 +44,25 @@ Al revisar el código fuente de `master` (0.1.7) y contrastarlo con los cuatro s
   - Selector de backend con `auto` por defecto (manteniendo `?backend=cpu` → `wasm` y `?backend=webgl` por compatibilidad) y selector de modelo (`lite_mobilenet_v2` / `mobilenet_v2`).
   - Limpieza de `alarmTracks` obsoletos cuando se confirma un retorno al interior y no quedan tracks activos en el exterior.
 
-## 3. Verificación ejecutada
+## 3. Mejoras adicionales tras pruebas físicas (Huawei Mate 50 Pro y Samsung A56)
 
-- `npm test`: **29 pruebas aprobadas** en 4 archivos (`tests/alarm.test.ts`, `tests/detector.test.ts`, `tests/crossing.test.ts`, `tests/lifecycle.test.ts`), incluyendo casos nuevos de pérdida breve de cuadro sobre la línea, predicción de velocidad, histéresis de confianza y jitter en retorno.
+- **Modelo predeterminado `mobilenet_v2` ("Preciso")**: al revisar grabaciones reales en `recordings/`, `lite_mobilenet_v2` perdía al perro cuando salía de espaldas hacia el contraluz exterior. `mobilenet_v2` mejora sustancialmente la detección a costa de ~96 ms en escritorio (WebGL).
+- **Continuidad ante confusión momentánea de clase (`src/tracker.ts`)**: nunca se inicia un track con `cat` ni `person`, pero un track de `dog` ya establecido (`framesSeen >= 2`) puede sostenerse si COCO-SSD parpadea brevemente a otro cuadrúpedo (`cat`, `bear`, `sheep`, `cow`, `horse`) al cruzar la puerta.
+- **Captura `1280×720` y recorte ROI centrado en la línea (`src/camera.ts`, `src/detector.ts`, `index.html`)**: evita modos `480p` con más ruido en Android (observado en Samsung A56) y enfoca los `300×300` internos del modelo alrededor de la línea `A–B`, manteniendo la opción `Imagen completa`.
+- **Diagnóstico en pantalla (`src/crossing.ts`, `src/main.ts`)**: margen de `0.03` en extremos de segmento e indicador en barra de estado cuando un cruce queda fuera del segmento `A–B`, en supresión o sin paso previo por `INTERIOR`.
+
+## 4. Verificación ejecutada
+
+- `npm test`: **31 pruebas aprobadas** en 4 archivos (`tests/alarm.test.ts`, `tests/detector.test.ts`, `tests/crossing.test.ts`, `tests/lifecycle.test.ts`).
 - `npm run typecheck` y `npm run build`: sin errores (`dist/` generado correctamente).
 - Verificación en navegador real (Chrome headless con Playwright sobre `vite preview` y cámara sintética de canvas):
-  - Modo `auto`: resolvió a `WEBGL` en Worker, **17.5 img/s**, inferencia **50 ms**, carga inicial **13311 ms**, `p95GapMs = 55 ms`, 0 errores.
-  - Modo `wasm`: resolvió a `WASM` en Worker, **10.0 img/s**, inferencia **90 ms**, carga **1856 ms**, `p95GapMs = 52 ms`, 0 errores.
+  - Modo `auto`: resolvió a `WEBGL` en Worker, **17.5 img/s** (50 ms) con `lite_mobilenet_v2` y **9.2 img/s** (96 ms) con `mobilenet_v2`, 0 errores.
+  - Modo `wasm`: resolvió a `WASM` en Worker, **10.0 img/s** (90 ms), 0 errores.
+- **Validación física reportada por el usuario**:
+  - **Huawei Mate 50 Pro**: funcionamiento confirmado tras actualizar caché a `Prueba 0.2.0` (`Automático (GPU → WASM)` + `Preciso (MobileNet V2)`).
+  - **Samsung A56**: con `720p` + recorte ROI (`8qwe047yg0`), mejoró notablemente la captación (`78%–88%`), disparó alarma al salir (`dog-6`, `dog-7`) y silenció/rearmó al regresar.
 
-## 4. Limitaciones pendientes
+## 5. Limitaciones pendientes
 
-- Las mediciones de rendimiento en navegador se realizaron en escritorio con cámara sintética; sigue pendiente la validación física con perro real en **Huawei Mate 50 Pro** y **Samsung A56** (iluminación real, distancia, ángulos y comportamiento de WebGL en Worker frente a WASM en ambos dispositivos).
-- El modo `Preciso (MobileNet V2)` mejora potencialmente el recall respecto a `Lite V2`, pero descarga pesos mayores y tiene mayor latencia; conviene evaluarlo en el Samsung A56 antes de fijarlo como predeterminado.
+- En escenarios con fuerte contraluz o cuando el perro permanece oculto/sin detección en `INTERIOR` hasta aparecer ya sobre la línea, no se inventa una salida sin observación previa en `INTERIOR`.
 - No se implementó persistencia ni envío remoto a AWS en esta iteración (el flujo mantiene `window.brotherPet.onExitEvent` y registro local en memoria).
