@@ -257,6 +257,23 @@ describe('Lógica pura de tracking y cruce de línea', () => {
     expect(crossing.getConfirmedEntries()).toEqual(['dog-1']);
   });
 
+  it('sostiene un perro ya seguido si COCO-SSD lo confunde brevemente con otro cuadrúpedo al cruzar, pero nunca inicia con cat', () => {
+    const tracker = new CentroidTracker();
+    const crossing = new CrossingDetector();
+    const catAt = (cx: number, cy: number, score = 0.7): Detection[] => [
+      { bbox: [cx * FRAME_W - 50, cy * FRAME_H - 50, 100, 100], score, class: 'cat' }
+    ];
+    // Never starts a track on cat alone
+    expect(tracker.update(catAt(0.5, 0.40), FRAME_W, FRAME_H)).toHaveLength(0);
+    // Establish dog track in interior
+    crossing.evaluate(tracker.update(dogAt(0.5, 0.35), FRAME_W, FRAME_H), LINE, 1000);
+    crossing.evaluate(tracker.update(dogAt(0.5, 0.42), FRAME_W, FRAME_H), LINE, 1100);
+    // Brief cat misclassification as dog crosses the line
+    const tracks = tracker.update(catAt(0.5, 0.56, 0.45), FRAME_W, FRAME_H);
+    expect(tracks[0].id).toBe('dog-1');
+    expect(crossing.evaluate(tracks, LINE, 1250)).toHaveLength(1);
+  });
+
   it('ignora detecciones que no sean de clase dog', () => {
     const tracker = new CentroidTracker();
     const crossing = new CrossingDetector();

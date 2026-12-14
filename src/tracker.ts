@@ -16,6 +16,9 @@ const DEFAULT_MAX_MISSED_FRAMES = 4;
 const DEFAULT_MIN_SCORE = 0.35;
 const DEFAULT_CONTINUE_MIN_SCORE = 0.20;
 const MIN_IOU_ASSOCIATION = 0.25;
+const QUADRUPED_LOOKALIKE_CLASSES = new Set(['cat', 'bear', 'sheep', 'cow', 'horse']);
+const QUADRUPED_CONTINUE_MIN_SCORE = 0.25;
+const QUADRUPED_MAX_DISTANCE = 0.16;
 // A wider gate helps fast motion only after establishing a single continuously visible dog.
 // This is a positional heuristic, not individual animal identification.
 const SINGLE_DOG_FAST_DISTANCE = 0.45;
@@ -27,13 +30,23 @@ export function normalizeDogDetections(
   frameHeight: number,
   minScore: number = DEFAULT_MIN_SCORE
 ): NormalizedDetection[] {
+  return normalizeDetectionsByClass(detections, frameWidth, frameHeight, minScore, (cls) => cls === 'dog');
+}
+
+function normalizeDetectionsByClass(
+  detections: readonly Detection[],
+  frameWidth: number,
+  frameHeight: number,
+  minScore: number,
+  acceptClass: (cls: string) => boolean
+): NormalizedDetection[] {
   if (frameWidth <= 0 || frameHeight <= 0) {
     return [];
   }
 
   const result: NormalizedDetection[] = [];
   for (const det of detections) {
-    if (det.class !== 'dog' || det.score < minScore) {
+    if (!acceptClass(det.class) || det.score < minScore) {
       continue;
     }
     const [x, y, w, h] = det.bbox;
@@ -170,26 +183,41 @@ export class CentroidTracker {
 
       const prev = this.tracks[pair.trackIndex];
       const det = dogDetections[pair.detIndex];
-      const stepSpan = Math.max(1, prev.missedFrames + 1);
-      const rawVx = (det.centroid.x - prev.centroid.x) / stepSpan;
-      const rawVy = (det.centroid.y - prev.centroid.y) / stepSpan;
-      const prevVel = this.velocities.get(prev.id);
-      const velocity: Point = prevVel && prev.framesSeen >= 2
-        ? {
-            x: prevVel.x * (1 - VELOCITY_EMA_ALPHA) + rawVx * VELOCITY_EMA_ALPHA,
-            y: prevVel.y * (1 - VELOCITY_EMA_ALPHA) + rawVy * VELOCITY_EMA_ALPHA
-          }
-        : { x: rawVx, y: rawVy };
-      this.velocities.set(prev.id, velocity);
+      this.recordMatch(prev, det, updatedTracks);
+    }
 
-      updatedTracks.push({
-        id: prev.id,
-        centroid: det.centroid,
-        bbox: det.bbox,
-        score: det.score,
-        missedFrames: 0,
-        framesSeen: prev.framesSeen + 1
-      });
+    // Fallback: continue established dog tracks if COCO-SSD flickers to a quadruped lookalike
+    const lookalikeDetections = normalizeDetectionsByClass(
+      detections,
+      frameWidth,
+      frameHeight,
+      QUADRUPED_CONTINUE_MIN_SCORE,
+      (cls) => QUADRUPED_LOOKALIKE_CLASSES.has(cls)
+    );
+    if (lookalikeDetections.length > 0) {
+      const lookalikePairs: CandidatePair[] = [];
+      for (let ti = 0; ti < this.tracks.length; ti++) {
+        if (matchedTracks.has(ti)) continue;
+        const track = this.tracks[ti];
+        if (track.framesSeen < 2) continue;
+        const predicted = this.predictCentroid(track);
+        for (let di = 0; di < lookalikeDetections.length; di++) {
+          const det = lookalikeDetections[di];
+          const distance = euclideanDistance(predicted, det.centroid);
+          const iou = computeIoU(track.bbox, det.bbox);
+          if (distance <= QUADRUPED_MAX_DISTANCE || iou >= MIN_IOU_ASSOCIATION) {
+            lookalikePairs.push({ trackIndex: ti, detIndex: di, cost: distance - iou * 0.15 });
+          }
+        }
+      }
+      lookalikePairs.sort((a, b) => a.cost - b.cost);
+      const matchedLookalikes = new Set<number>();
+      for (const pair of lookalikePairs) {
+        if (matchedTracks.has(pair.trackIndex) || matchedLookalikes.has(pair.detIndex)) continue;
+        matchedTracks.add(pair.trackIndex);
+        matchedLookalikes.add(pair.detIndex);
+        this.recordMatch(this.tracks[pair.trackIndex], lookalikeDetections[pair.detIndex], updatedTracks);
+      }
     }
 
     // Keep unmatched tracks only if within maxMissedFrames
@@ -223,6 +251,29 @@ export class CentroidTracker {
 
     this.tracks = updatedTracks;
     return this.tracks;
+  }
+
+  private recordMatch(prev: Track, det: NormalizedDetection, updatedTracks: Track[]): void {
+    const stepSpan = Math.max(1, prev.missedFrames + 1);
+    const rawVx = (det.centroid.x - prev.centroid.x) / stepSpan;
+    const rawVy = (det.centroid.y - prev.centroid.y) / stepSpan;
+    const prevVel = this.velocities.get(prev.id);
+    const velocity: Point = prevVel && prev.framesSeen >= 2
+      ? {
+          x: prevVel.x * (1 - VELOCITY_EMA_ALPHA) + rawVx * VELOCITY_EMA_ALPHA,
+          y: prevVel.y * (1 - VELOCITY_EMA_ALPHA) + rawVy * VELOCITY_EMA_ALPHA
+        }
+      : { x: rawVx, y: rawVy };
+    this.velocities.set(prev.id, velocity);
+
+    updatedTracks.push({
+      id: prev.id,
+      centroid: det.centroid,
+      bbox: det.bbox,
+      score: det.score,
+      missedFrames: 0,
+      framesSeen: prev.framesSeen + 1
+    });
   }
 
   private predictCentroid(track: Track): Point {

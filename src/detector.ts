@@ -82,7 +82,7 @@ export class DogDetector {
     this.inferring = true;
     const start = performance.now();
     try {
-      const targetMaxSide = this.backend === 'webgl' ? 384 : 320;
+      const targetMaxSide = this.backend === 'webgl' ? 448 : 320;
       const scale = Math.min(1, targetMaxSide / Math.max(frame.videoWidth, frame.videoHeight));
       const width = Math.max(1, Math.round(frame.videoWidth * scale));
       const height = Math.max(1, Math.round(frame.videoHeight * scale));

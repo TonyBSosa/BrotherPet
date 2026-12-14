@@ -80,7 +80,7 @@ function getSelectedBackend(): InferenceBackend {
 }
 
 function getSelectedModelBase(): ModelBase {
-  return modelSelect?.value === 'mobilenet_v2' ? 'mobilenet_v2' : 'lite_mobilenet_v2';
+  return modelSelect?.value === 'lite_mobilenet_v2' ? 'lite_mobilenet_v2' : 'mobilenet_v2';
 }
 
 function setAnalysisStage(stage: string): void {
