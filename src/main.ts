@@ -113,7 +113,10 @@ const overlay = new OverlayController(
     resetTrackingState();
     alarm.silence();
     alarmTracks.clear();
-    editLineBtn.textContent = overlay.isEditing() ? 'Cancelar configuración' : 'Configurar línea (2 toques)';
+    const editing = overlay.isEditing();
+    editLineBtn.textContent = editing ? 'Cancelar configuración' : 'Configurar línea (2 toques)';
+    editLineBtn.setAttribute('aria-pressed', String(editing));
+    canvasEl.parentElement?.classList.toggle('is-editing', editing);
     lineHelpEl.textContent = overlay.getSetupHint();
     overlay.render(
       tracker.getTracks(),

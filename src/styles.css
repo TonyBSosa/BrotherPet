@@ -103,11 +103,11 @@ input {
   cursor: pointer;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
-  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, filter 0.08s ease;
 }
 
 .btn:active {
-  transform: scale(0.98);
+  filter: brightness(0.92);
 }
 
 .btn:focus-visible,
@@ -140,6 +140,11 @@ input:focus-visible {
   background: rgba(56, 189, 248, 0.14);
   border-color: var(--info);
   color: #e0f2fe;
+}
+
+#edit-line-btn[aria-pressed="true"] {
+  background: var(--info);
+  color: var(--bg);
 }
 
 #flip-side-btn {
@@ -231,7 +236,12 @@ input:focus-visible {
   border: 1px solid var(--border);
   border-radius: 0.65rem;
   overflow: hidden;
-  min-height: 200px;
+  /* The video alone determines height, including narrow 16:9 streams. */
+}
+
+.video-stage.is-editing {
+  outline: 2px solid var(--info);
+  outline-offset: -2px;
 }
 
 /* Mantener proporción exacta 1:1 entre video y canvas */

@@ -30,4 +30,12 @@ Cada herramienta abre su worktree dedicado. Cambiar solo de rama en la misma car
 
 ## Estado de coordinación
 
-No se lanzó delegación automática: Orca no se encuentra disponible en esta sesión. Los encargos se entregan abriendo los worktrees en Antigravity y Kiro. La asignación no significa que estén ejecutándose.
+- Antigravity entregó `df05882`. Codex lo integró localmente y consultó a Antigravity por CLI sobre las dimensiones medidas. La corrección de alineación y el indicador de edición se aplicaron en la rama principal.
+- Kiro entregó `8ab71db` en su rama. La segunda revisión debe reflejar el motor WASM en un Web Worker, la descarga del modelo según la caché, el despliegue manual de la preview y los límites de la detección. Revisar el guion y las casillas de entrega antes de integrar.
+- Codex mantiene la validación del detector por separado. Una simulación de toques no mide la precisión al detectar perros.
+
+## Comprobación de la interfaz
+
+Con Chrome instalado y las dependencias del proyecto disponibles, ejecutar `node scripts/qa-touch-layout.mjs`. Se puede pasar como argumento la ruta a otro archivo CSS para comparar. La prueba usa un servidor local temporal y una cámara simulada en tres resoluciones, con seis tamaños de pantalla. Comprueba los dos toques, el tamaño de los controles, el ancho de la página y la coincidencia de los bordes del video y del canvas.
+
+Con los estilos de `df05882`, la altura mínima del contenedor excedía en 10,125 px la altura de la imagen para una fuente 1280 × 720 en pantalla de 360 × 800. La animación de pulsación también reducía el tamaño visible de un botón. Tras la corrección pasaron las 18 combinaciones. Falta comprobar el comportamiento en dispositivos físicos.

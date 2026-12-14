@@ -15,6 +15,7 @@ recordings/
 deployment-artifacts/
 .playwright-cli/
 output/playwright/
+output/antigravity-preview/
 # Local AWS access notes, not part of the public deliverable.
 docs/AMPLIFY-PERMISOS.json
 docs/DESPLIEGUE-PRUEBA.md
