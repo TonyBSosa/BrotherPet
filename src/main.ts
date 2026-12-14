@@ -65,8 +65,9 @@ let healthTimer: ReturnType<typeof setInterval> | null = null;
 
 // A reload is required to change backend after a stalled GPU promise; do not
 // start CPU work concurrently with an unresolved WebGL inference.
-if (new URLSearchParams(window.location.search).get('backend') === 'cpu') {
-  backendSelect.value = 'cpu';
+const requestedBackend = new URLSearchParams(window.location.search).get('backend');
+if (requestedBackend === 'cpu' || requestedBackend === 'webgl' || requestedBackend === 'wasm') {
+  backendSelect.value = requestedBackend;
 }
 
 function setAnalysisStage(stage: string): void {
@@ -94,7 +95,7 @@ function watchAnalysis(): void {
       alarm.silence();
       overlay.render([], [], videoEl.videoWidth, videoEl.videoHeight);
       crossingStatusEl.textContent = 'Análisis sin avance. La cámara abierta no significa que esté vigilando.';
-      showBanner(`El análisis no avanzó durante 10 segundos en: ${analysisStage}. Usa «Reiniciar con CPU» y comparte este mensaje.`, true);
+      showBanner(`El análisis no avanzó durante 10 segundos en: ${analysisStage}. Usa «Reiniciar en modo fluido» y comparte este mensaje.`, true);
       stopHealthTimer();
       updateStatusUI();
     }
@@ -335,6 +336,7 @@ function stopSurveillance(): void {
     rafId = null;
   }
   camera.stop(videoEl);
+  if (detector.isInferring()) detector.dispose();
   alarm.silence();
   resetTrackingState();
   crossingStatusEl.textContent = 'Vigilancia detenida.';

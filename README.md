@@ -13,7 +13,7 @@ Prototipo web para reutilizar un teléfono como cámara fija, detectar un perro 
 
 ## Estado
 
-Primer flujo local implementado: cámara, detector COCO-SSD, línea por dos toques, cruce con histéresis, retorno confirmado que silencia/rearma, alarma y eventos en memoria. Verificación local: TypeScript, 17 pruebas y compilación aprobados; además pruebas de navegador con modelo real y cámara sintética, y flujo móvil con detecciones controladas. Frontend en AWS Amplify Gen 3, preview, us-east-2. Validación física de 0.1.5 y avisos remotos pendientes. Ver [QA y límites](docs/QA-0.1.5.md).
+Primer flujo local implementado: cámara, COCO-SSD en Web Worker con WASM, línea por dos toques, cruce con histéresis, retorno confirmado que silencia/rearma, alarma y eventos en memoria. Verificación: TypeScript, 19 pruebas y build aprobados; pruebas de navegador con modelo real/cámara sintética y flujo móvil con detecciones controladas. Frontend en AWS Amplify Gen 3, preview, us-east-2. Validación física de 0.1.6 y avisos remotos pendientes. Ver [QA y límites de rendimiento](docs/QA-0.1.6.md).
 
 **Demo de prueba:** https://preview-fg6i--brotherpet.amplify.app
 

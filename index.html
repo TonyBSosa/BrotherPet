@@ -10,7 +10,7 @@
       <header class="app-header">
         <div>
           <h1>brotherPet</h1>
-          <p class="subtitle">Detección local de cruce de salida · Prueba 0.1.5</p>
+          <p class="subtitle">Detección local de cruce de salida · Prueba 0.1.6</p>
         </div>
         <button id="toggle-btn" type="button" class="btn btn-primary">Iniciar vigilancia</button>
       </header>
@@ -55,7 +55,7 @@
         <button id="flip-side-btn" type="button" class="btn btn-secondary">Cambiar lado exterior</button>
         <button id="test-alarm-btn" type="button" class="btn btn-secondary">Probar alarma</button>
         <button id="silence-alarm-btn" type="button" class="btn btn-secondary">Silenciar alarma</button>
-        <a href="?backend=cpu" class="btn btn-secondary">Reiniciar con CPU</a>
+        <a href="?backend=wasm" class="btn btn-secondary">Reiniciar en modo fluido</a>
 
         <label class="control-field" for="suppression-input">
           <span>Supresión (s)</span>
@@ -65,8 +65,9 @@
         <label class="control-field" for="backend-select">
           <span>Backend TF.js</span>
           <select id="backend-select">
-            <option value="webgl" selected>WebGL (con fallback CPU)</option>
-            <option value="cpu">CPU</option>
+            <option value="wasm" selected>Fluido (WASM)</option>
+            <option value="webgl">GPU (WebGL)</option>
+            <option value="cpu">CPU (diagnóstico lento)</option>
           </select>
         </label>
       </section>
