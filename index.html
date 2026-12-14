@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>brotherPet · Vigilancia local</title>
+  </head>
+  <body>
+    <main class="app">
+      <header class="app-header">
+        <div>
+          <h1>brotherPet</h1>
+          <p class="subtitle">Detección local de cruce de salida · Prueba 0.1.5</p>
+        </div>
+        <button id="toggle-btn" type="button" class="btn btn-primary">Iniciar vigilancia</button>
+      </header>
+
+      <section class="status-grid" aria-label="Estados del sistema">
+        <div class="status-card">
+          <span class="status-label">Cámara</span>
+          <strong id="status-camera" class="status-value">Inactiva</strong>
+        </div>
+        <div class="status-card">
+          <span class="status-label">Detector</span>
+          <strong id="status-detector" class="status-value">Inactivo</strong>
+        </div>
+        <div class="status-card">
+          <span class="status-label">Vigilancia</span>
+          <strong id="status-surveillance" class="status-value">Detenida</strong>
+        </div>
+        <div class="status-card">
+          <span class="status-label">Audio</span>
+          <strong id="status-audio" class="status-value">Bloqueado</strong>
+        </div>
+      </section>
+
+      <p id="banner-alert" class="banner" role="status" hidden></p>
+      <p id="crossing-status">Esperando iniciar vigilancia.</p>
+
+      <section class="stage-section" aria-label="Vista de cámara y línea de cruce">
+        <div class="video-stage">
+          <video id="camera-video" playsinline muted></video>
+          <canvas id="overlay-canvas"></canvas>
+        </div>
+        <p id="line-help" class="hint">Línea guardada. Usa Configurar línea para cambiarla.</p>
+        <p class="hint">
+          Pulsa <strong>Configurar línea</strong> y toca primero A y después B. No necesitas arrastrar.
+          Se evalúa el cruce del <strong>punto amarillo central</strong> del perro por el segmento A–B hacia EXTERIOR.
+          Coloca la línea donde la cámara pueda verlo antes y después de cruzar.
+        </p>
+      </section>
+
+      <section class="controls-bar" aria-label="Configuración">
+        <button id="edit-line-btn" type="button" class="btn btn-secondary">Configurar línea (2 toques)</button>
+        <button id="flip-side-btn" type="button" class="btn btn-secondary">Cambiar lado exterior</button>
+        <button id="test-alarm-btn" type="button" class="btn btn-secondary">Probar alarma</button>
+        <button id="silence-alarm-btn" type="button" class="btn btn-secondary">Silenciar alarma</button>
+        <a href="?backend=cpu" class="btn btn-secondary">Reiniciar con CPU</a>
+
+        <label class="control-field" for="suppression-input">
+          <span>Supresión (s)</span>
+          <input id="suppression-input" type="number" min="0" max="60" step="1" value="5" />
+        </label>
+
+        <label class="control-field" for="backend-select">
+          <span>Backend TF.js</span>
+          <select id="backend-select">
+            <option value="webgl" selected>WebGL (con fallback CPU)</option>
+            <option value="cpu">CPU</option>
+          </select>
+        </label>
+      </section>
+
+      <section class="metrics-bar" aria-label="Métricas de rendimiento">
+        <div>Carga del modelo: <strong id="metric-load">—</strong></div>
+        <div>Latencia de inferencia: <strong id="metric-inference">—</strong></div>
+        <div>Imágenes analizadas por segundo: <strong id="metric-rate">—</strong></div>
+        <div>Imágenes analizadas en esta sesión: <strong id="metric-frames">0</strong></div>
+        <div>Paso del análisis: <strong id="analysis-step">Sin iniciar</strong></div>
+      </section>
+      <p id="sampling-warning" class="hint" hidden>El análisis va lento: puede perder salidas rápidas. Mejora la iluminación y amplía el recorrido visible antes y después de la línea.</p>
+
+      <section class="events-section" aria-label="Registro de eventos en memoria">
+        <div class="events-header">
+          <h2>Eventos de salida (RAM)</h2>
+          <span id="events-count" class="badge">0</span>
+        </div>
+        <ul id="events-list" class="events-list">
+          <li class="events-empty">Sin eventos registrados en esta sesión.</li>
+        </ul>
+      </section>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

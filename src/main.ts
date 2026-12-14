@@ -1,0 +1,559 @@
+import './styles.css';
+import { AlarmModule } from './alarm';
+import { CameraModule } from './camera';
+import { CrossingDetector } from './crossing';
+import { DogDetector, type InferenceBackend } from './detector';
+import { EventLog } from './eventLog';
+import { OverlayController } from './overlay';
+import { CentroidTracker } from './tracker';
+import type {
+  AudioStatus,
+  CameraStatus,
+  Detection,
+  SurveillanceStatus
+} from './types';
+
+const toggleBtn = document.getElementById('toggle-btn') as HTMLButtonElement;
+const flipSideBtn = document.getElementById('flip-side-btn') as HTMLButtonElement;
+const testAlarmBtn = document.getElementById('test-alarm-btn') as HTMLButtonElement;
+const silenceAlarmBtn = document.getElementById('silence-alarm-btn') as HTMLButtonElement;
+const crossingStatusEl = document.getElementById('crossing-status') as HTMLElement;
+const editLineBtn = document.getElementById('edit-line-btn') as HTMLButtonElement;
+const lineHelpEl = document.getElementById('line-help') as HTMLElement;
+const suppressionInput = document.getElementById('suppression-input') as HTMLInputElement;
+const backendSelect = document.getElementById('backend-select') as HTMLSelectElement;
+
+const statusCameraEl = document.getElementById('status-camera') as HTMLElement;
+const statusDetectorEl = document.getElementById('status-detector') as HTMLElement;
+const statusSurveillanceEl = document.getElementById('status-surveillance') as HTMLElement;
+const statusAudioEl = document.getElementById('status-audio') as HTMLElement;
+const bannerAlertEl = document.getElementById('banner-alert') as HTMLElement;
+
+const metricLoadEl = document.getElementById('metric-load') as HTMLElement;
+const metricInferenceEl = document.getElementById('metric-inference') as HTMLElement;
+const metricRateEl = document.getElementById('metric-rate') as HTMLElement;
+const metricFramesEl = document.getElementById('metric-frames') as HTMLElement;
+const samplingWarningEl = document.getElementById('sampling-warning') as HTMLElement;
+const analysisStepEl = document.getElementById('analysis-step') as HTMLElement;
+
+const videoEl = document.getElementById('camera-video') as HTMLVideoElement;
+const canvasEl = document.getElementById('overlay-canvas') as HTMLCanvasElement;
+const eventsCountEl = document.getElementById('events-count') as HTMLElement;
+const eventsListEl = document.getElementById('events-list') as HTMLUListElement;
+
+const camera = new CameraModule();
+const detector = new DogDetector();
+const tracker = new CentroidTracker();
+const crossingDetector = new CrossingDetector({ suppressionWindowMs: 5000 });
+const alarm = new AlarmModule();
+const eventLog = new EventLog();
+const alarmTracks = new Set<string>();
+
+let isRunning = false;
+let isStarting = false;
+let sessionVersion = 0;
+let surveillanceStatus: SurveillanceStatus = 'stopped';
+let rafId: number | null = null;
+let lastDetections: Detection[] = [];
+let previousAnalysisAt: number | null = null;
+let analysisIntervalMs: number | null = null;
+let processedFrames = 0;
+let analysisStage = 'Sin iniciar';
+let stageStartedAt = performance.now();
+let lastAnalysisProgressAt = performance.now();
+let healthTimer: ReturnType<typeof setInterval> | null = null;
+
+// A reload is required to change backend after a stalled GPU promise; do not
+// start CPU work concurrently with an unresolved WebGL inference.
+if (new URLSearchParams(window.location.search).get('backend') === 'cpu') {
+  backendSelect.value = 'cpu';
+}
+
+function setAnalysisStage(stage: string): void {
+  analysisStage = stage;
+  stageStartedAt = performance.now();
+  analysisStepEl.textContent = stage;
+}
+
+function stopHealthTimer(): void {
+  if (healthTimer !== null) clearInterval(healthTimer);
+  healthTimer = null;
+}
+
+function watchAnalysis(): void {
+  stopHealthTimer();
+  lastAnalysisProgressAt = performance.now();
+  healthTimer = setInterval(() => {
+    if (!isRunning || surveillanceStatus !== 'active') return;
+    const elapsed = performance.now() - stageStartedAt;
+    analysisStepEl.textContent = `${analysisStage} · ${(elapsed / 1000).toFixed(0)} s`;
+    if (performance.now() - lastAnalysisProgressAt > 10000) {
+      surveillanceStatus = 'stalled';
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      rafId = null;
+      alarm.silence();
+      overlay.render([], [], videoEl.videoWidth, videoEl.videoHeight);
+      crossingStatusEl.textContent = 'Análisis sin avance. La cámara abierta no significa que esté vigilando.';
+      showBanner(`El análisis no avanzó durante 10 segundos en: ${analysisStage}. Usa «Reiniciar con CPU» y comparte este mensaje.`, true);
+      stopHealthTimer();
+      updateStatusUI();
+    }
+  }, 1000);
+}
+
+const overlay = new OverlayController(
+  canvasEl,
+  {
+    a: { x: 0.2, y: 0.65 },
+    b: { x: 0.8, y: 0.65 },
+    exteriorSide: 'positive'
+  },
+  () => {
+    resetTrackingState();
+    alarm.silence();
+    alarmTracks.clear();
+    editLineBtn.textContent = overlay.isEditing() ? 'Cancelar configuración' : 'Configurar línea (2 toques)';
+    lineHelpEl.textContent = overlay.getSetupHint();
+    overlay.render(
+      tracker.getTracks(),
+      lastDetections,
+      videoEl.videoWidth,
+      videoEl.videoHeight
+    );
+  }
+);
+
+function resetTrackingState(): void {
+  alarmTracks.clear();
+  tracker.reset();
+  crossingDetector.reset();
+  previousAnalysisAt = null;
+  analysisIntervalMs = null;
+  metricRateEl.textContent = '—';
+  samplingWarningEl.hidden = true;
+  crossingStatusEl.textContent = 'Esperando ver un perro en el INTERIOR para detectar su salida.';
+}
+
+function showBanner(message: string | null, isError = false): void {
+  if (!message) {
+    bannerAlertEl.hidden = true;
+    bannerAlertEl.textContent = '';
+    bannerAlertEl.classList.remove('is-error');
+    return;
+  }
+  bannerAlertEl.hidden = false;
+  bannerAlertEl.textContent = message;
+  bannerAlertEl.classList.toggle('is-error', isError);
+}
+
+function formatCameraStatus(status: CameraStatus): string {
+  switch (status) {
+    case 'idle':
+      return 'Inactiva';
+    case 'requesting':
+      return 'Solicitando permiso...';
+    case 'active_rear':
+      return 'Activa (trasera)';
+    case 'active_front_fallback':
+      return 'Activa (frontal)';
+    case 'denied':
+      return 'Permiso denegado';
+    case 'error':
+      return 'Error';
+  }
+}
+
+function formatSurveillanceStatus(status: SurveillanceStatus): string {
+  switch (status) {
+    case 'stopped':
+      return 'Detenida';
+    case 'loading':
+      return 'Esperando modelo';
+    case 'active':
+      return 'Activa';
+    case 'stalled':
+      return 'Sin avance — no está vigilando';
+    case 'paused_hidden':
+      return 'Pausada (página oculta)';
+  }
+}
+
+function formatAudioStatus(status: AudioStatus): string {
+  switch (status) {
+    case 'locked':
+      return 'Bloqueado (requiere gesto)';
+    case 'ready':
+      return 'Listo';
+    case 'unavailable':
+      return 'No disponible';
+  }
+}
+
+function updateStatusUI(): void {
+  statusCameraEl.textContent = formatCameraStatus(camera.getStatus());
+
+  const metrics = detector.getMetrics();
+  if (metrics.status === 'idle') {
+    statusDetectorEl.textContent = 'Inactivo';
+  } else if (metrics.status === 'loading') {
+    statusDetectorEl.textContent = 'Cargando modelo...';
+  } else if (metrics.status === 'ready') {
+    const backendLabel = metrics.backend ? metrics.backend.toUpperCase() : '?';
+    statusDetectorEl.textContent = `Listo (${backendLabel})`;
+  } else {
+    statusDetectorEl.textContent = 'Error';
+  }
+
+  statusSurveillanceEl.textContent = formatSurveillanceStatus(surveillanceStatus);
+  statusAudioEl.textContent = formatAudioStatus(alarm.getStatus());
+
+  metricLoadEl.textContent = metrics.loadTimeMs !== null ? `${metrics.loadTimeMs} ms` : '—';
+  metricInferenceEl.textContent =
+    metrics.lastInferenceMs !== null ? `${metrics.lastInferenceMs} ms` : '—';
+
+  toggleBtn.textContent = isRunning ? 'Detener vigilancia' : 'Iniciar vigilancia';
+  toggleBtn.classList.toggle('is-active', isRunning);
+  toggleBtn.disabled = isStarting;
+  backendSelect.disabled = isRunning || isStarting;
+}
+
+function renderEvents(): void {
+  const events = eventLog.getEvents();
+  eventsCountEl.textContent = String(events.length);
+  eventsListEl.innerHTML = '';
+
+  if (events.length === 0) {
+    const empty = document.createElement('li');
+    empty.className = 'events-empty';
+    empty.textContent = 'Sin eventos registrados en esta sesión.';
+    eventsListEl.appendChild(empty);
+    return;
+  }
+
+  for (const ev of events) {
+    const li = document.createElement('li');
+    li.className = 'event-item';
+
+    const top = document.createElement('strong');
+    top.textContent = `${ev.timestamp} · ${ev.trackId} (${(ev.confidence * 100).toFixed(0)}%)`;
+
+    const idCode = document.createElement('code');
+    idCode.textContent = `crossingId: ${ev.crossingId}`;
+
+    li.append(top, idCode);
+    eventsListEl.appendChild(li);
+  }
+}
+
+async function startSurveillance(): Promise<void> {
+  if (isRunning || isStarting) return;
+  isStarting = true;
+  const session = ++sessionVersion;
+  updateStatusUI();
+  try {
+    await initializeSurveillance(session);
+  } catch (err) {
+    stopSurveillance();
+    showBanner(`No se pudo iniciar vigilancia: ${err instanceof Error ? err.message : String(err)}`, true);
+  } finally {
+    isStarting = false;
+    updateStatusUI();
+  }
+}
+
+async function initializeSurveillance(session: number): Promise<void> {
+  showBanner(null);
+
+  // Unlock Web Audio inside user gesture
+  const audioStatus = await alarm.unlock();
+  updateStatusUI();
+  if (audioStatus !== 'ready') {
+    showBanner('No se pudo habilitar el audio automáticamente. Usa "Probar alarma" para desbloquearlo.');
+  }
+
+  // Start camera
+  updateStatusUI();
+  const camResult = await camera.start(videoEl);
+  if (session !== sessionVersion) {
+    camera.stop(videoEl);
+    return;
+  }
+  updateStatusUI();
+
+  if (camResult.status === 'denied' || camResult.status === 'error') {
+    showBanner(camResult.message, true);
+    return;
+  }
+
+  if (camResult.status === 'active_front_fallback') {
+    showBanner(camResult.message, false);
+  }
+
+  overlay.syncCanvasSize(videoEl);
+  isRunning = true;
+  surveillanceStatus = document.visibilityState === 'hidden' ? 'paused_hidden' : 'loading';
+  processedFrames = 0;
+  metricFramesEl.textContent = '0';
+  resetTrackingState();
+  lastDetections = [];
+  updateStatusUI();
+
+  // Load detector if not ready yet (RNF-07: camera stays active if model fails)
+  if (!detector.isReady()) {
+    const preferred = backendSelect.value as InferenceBackend;
+    const loadPromise = detector.load(preferred);
+    updateStatusUI();
+    try {
+      await loadPromise;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      showBanner(`Error al cargar el modelo COCO-SSD: ${msg}. La cámara sigue activa.`, true);
+      surveillanceStatus = 'stopped';
+    }
+    updateStatusUI();
+  }
+
+  if (session === sessionVersion && isRunning) {
+    surveillanceStatus = !detector.isReady() ? 'stopped'
+      : document.visibilityState === 'hidden' ? 'paused_hidden' : 'active';
+    updateStatusUI();
+    if (surveillanceStatus === 'active') {
+      watchAnalysis();
+      scheduleLoop();
+    }
+  }
+}
+
+function stopSurveillance(): void {
+  stopHealthTimer();
+  setAnalysisStage('Detenido');
+  sessionVersion++;
+  isRunning = false;
+  surveillanceStatus = 'stopped';
+  if (rafId !== null) {
+    cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+  camera.stop(videoEl);
+  alarm.silence();
+  resetTrackingState();
+  crossingStatusEl.textContent = 'Vigilancia detenida.';
+  lastDetections = [];
+  eventLog.clear();
+  renderEvents();
+  overlay.render([], [], 0, 0);
+  showBanner(null);
+  updateStatusUI();
+}
+
+function scheduleLoop(): void {
+  if (rafId !== null) {
+    cancelAnimationFrame(rafId);
+  }
+  setAnalysisStage('Esperando siguiente imagen');
+  rafId = requestAnimationFrame(async () => {
+    const session = sessionVersion;
+    try {
+      await loopTick();
+    } catch (err) {
+      if (session !== sessionVersion) return;
+      const failedStage = analysisStage;
+      surveillanceStatus = 'stalled';
+      stopHealthTimer();
+      alarm.silence();
+      crossingStatusEl.textContent = 'El análisis se detuvo por un error.';
+      showBanner(`Error en ${failedStage}: ${err instanceof Error ? err.message : String(err)}`, true);
+      updateStatusUI();
+    }
+  });
+}
+
+async function loopTick(): Promise<void> {
+  rafId = null;
+  if (!isRunning || surveillanceStatus !== 'active') {
+    return;
+  }
+
+  overlay.syncCanvasSize(videoEl);
+
+  if (detector.isReady() && !detector.isInferring()) {
+    const session = sessionVersion;
+    let detections: Detection[];
+    try {
+      setAnalysisStage('Analizando imagen con el modelo');
+      detections = await detector.detect(videoEl);
+    } catch (err) {
+      if (session !== sessionVersion) return;
+      stopSurveillance();
+      showBanner(`Se detuvo la vigilancia por un error de detección: ${err instanceof Error ? err.message : String(err)}`, true);
+      return;
+    }
+    // Re-check state after async inference
+    if (session !== sessionVersion || !isRunning || surveillanceStatus !== 'active') {
+      return;
+    }
+    lastDetections = detections;
+    lastAnalysisProgressAt = performance.now();
+    processedFrames++;
+    metricFramesEl.textContent = String(processedFrames);
+    const analysisAt = performance.now();
+    if (previousAnalysisAt !== null) {
+      const interval = analysisAt - previousAnalysisAt;
+      analysisIntervalMs = analysisIntervalMs === null ? interval : analysisIntervalMs * 0.8 + interval * 0.2;
+      metricRateEl.textContent = (1000 / Math.max(1, analysisIntervalMs)).toFixed(1);
+      // Diagnostic threshold only; a higher rate is not a guarantee of reliable detection.
+      samplingWarningEl.hidden = analysisIntervalMs <= 250;
+    }
+    previousAnalysisAt = analysisAt;
+
+    setAnalysisStage('Evaluando seguimiento y cruce');
+    const tracks = tracker.update(detections, videoEl.videoWidth, videoEl.videoHeight);
+    const exitEvents = overlay.isEditing() ? [] : crossingDetector.evaluate(tracks, overlay.getLine(), Date.now());
+    for (const trackId of crossingDetector.getConfirmedEntries()) {
+      alarmTracks.delete(trackId);
+      if (alarmTracks.size === 0) alarm.silence();
+    }
+    const visibleTracks = tracks.filter((track) => track.missedFrames === 0);
+    crossingStatusEl.textContent = overlay.isEditing() ? 'Configurando línea: las alertas de cruce están pausadas.' : visibleTracks.length === 0
+      ? 'No veo un perro. Mantén visible su recorrido por ambos lados de la línea.'
+      : visibleTracks.map((track) => {
+        const state = crossingDetector.getTrackState(track.id);
+        if (state.side === 'exterior') {
+          return `${track.id}: EXTERIOR. Esperando que vuelva al INTERIOR.`;
+        }
+        if (state.side === 'interior') {
+          return state.suppressionRemainingMs > 0
+            ? `${track.id}: INTERIOR. Otra alerta disponible en ${Math.ceil(state.suppressionRemainingMs / 1000)} s.`
+            : `${track.id}: INTERIOR. Listo para detectar otra salida.`;
+        }
+        return `${track.id}: cerca de la línea; esperando confirmar el lado.`;
+      }).join(' ');
+
+    if (exitEvents.length > 0) {
+      setAnalysisStage('Registrando salida y reproduciendo alarma');
+      for (const ev of exitEvents) {
+        alarmTracks.add(ev.trackId);
+        eventLog.record(ev);
+      }
+      renderEvents();
+      const played = await alarm.playAlarm();
+      if (!played) {
+        showBanner('Salida detectada, pero el audio está bloqueado. Toca "Probar alarma".');
+      }
+    }
+
+    setAnalysisStage('Dibujando detecciones');
+    overlay.render(tracks, lastDetections, videoEl.videoWidth, videoEl.videoHeight);
+    updateStatusUI();
+  } else {
+    overlay.render(
+      tracker.getTracks(),
+      lastDetections,
+      videoEl.videoWidth,
+      videoEl.videoHeight
+    );
+  }
+
+  if (isRunning && surveillanceStatus === 'active') {
+    scheduleLoop();
+  }
+}
+
+toggleBtn.addEventListener('click', () => {
+  if (isRunning) {
+    stopSurveillance();
+  } else {
+    void startSurveillance();
+  }
+});
+
+flipSideBtn.addEventListener('click', () => {
+  overlay.toggleExteriorSide();
+  overlay.render(tracker.getTracks(), lastDetections, videoEl.videoWidth, videoEl.videoHeight);
+});
+
+editLineBtn.addEventListener('click', () => {
+  if (overlay.isEditing()) overlay.cancelLineSetup();
+  else overlay.beginLineSetup();
+});
+
+testAlarmBtn.addEventListener('click', async () => {
+  const status = await alarm.unlock();
+  updateStatusUI();
+  if (status === 'ready') {
+    await alarm.playAlarm();
+    showBanner(null);
+  } else {
+    showBanner('El audio no está disponible en este navegador.', true);
+  }
+});
+
+silenceAlarmBtn.addEventListener('click', () => alarm.silence());
+
+suppressionInput.addEventListener('change', () => {
+  const seconds = Number(suppressionInput.value);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    crossingDetector.setSuppressionWindowMs(seconds * 1000);
+  }
+});
+
+backendSelect.addEventListener('change', async () => {
+  const backend = backendSelect.value as InferenceBackend;
+  if (detector.isReady()) {
+    try {
+      await detector.switchBackend(backend);
+      updateStatusUI();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      showBanner(`No se pudo cambiar el backend a ${backend}: ${msg}`, true);
+    }
+  }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (!isRunning) return;
+
+  if (document.visibilityState === 'hidden') {
+    stopHealthTimer();
+    setAnalysisStage('Pausado: página oculta');
+    alarm.silence();
+    crossingStatusEl.textContent = 'Vigilancia pausada: página oculta.';
+    surveillanceStatus = 'paused_hidden';
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    updateStatusUI();
+  } else {
+    // Initialization owns starting the loop once loading completes. Returning to
+    // this page must not invalidate its session or leave surveillance stopped.
+    if (isStarting) {
+      surveillanceStatus = 'loading';
+      updateStatusUI();
+      return;
+    }
+    sessionVersion++;
+    if (!detector.isReady()) {
+      surveillanceStatus = 'stopped';
+      updateStatusUI();
+      return;
+    }
+    surveillanceStatus = 'active';
+    resetTrackingState();
+    lastDetections = [];
+    updateStatusUI();
+    watchAnalysis();
+    scheduleLoop();
+  }
+});
+
+window.addEventListener('beforeunload', () => {
+  stopSurveillance();
+  detector.dispose();
+  void alarm.dispose();
+});
+
+// Initial paint
+overlay.render([], [], 0, 0);
+updateStatusUI();
+renderEvents();

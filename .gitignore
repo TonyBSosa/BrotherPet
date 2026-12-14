@@ -12,3 +12,9 @@ Thumbs.db
 *.pem
 *.key
 recordings/
+deployment-artifacts/
+.playwright-cli/
+output/playwright/
+# Local AWS access notes, not part of the public deliverable.
+docs/AMPLIFY-PERMISOS.json
+docs/DESPLIEGUE-PRUEBA.md

@@ -13,7 +13,28 @@ Prototipo web para reutilizar un teléfono como cámara fija, detectar un perro 
 
 ## Estado
 
-Planeación inicial. No hay aplicación ejecutable ni recursos AWS desplegados. El detector, su licencia, el rendimiento en el Huawei y el mecanismo de aviso remoto deben validarse.
+Primer flujo local implementado: cámara, detector COCO-SSD, línea por dos toques, cruce con histéresis, retorno confirmado que silencia/rearma, alarma y eventos en memoria. Verificación local: TypeScript, 17 pruebas y compilación aprobados; además pruebas de navegador con modelo real y cámara sintética, y flujo móvil con detecciones controladas. Frontend en AWS Amplify Gen 3, preview, us-east-2. Validación física de 0.1.5 y avisos remotos pendientes. Ver [QA y límites](docs/QA-0.1.5.md).
+
+**Demo de prueba:** https://preview-fg6i--brotherpet.amplify.app
+
+## Ejecutar
+
+Requiere Node.js y npm.
+
+```sh
+npm ci
+npm run dev
+```
+
+La cámara funciona en localhost en la computadora; para abrir desde el Huawei se requiere un origen HTTPS confiable. Una dirección HTTP de la red local no sustituye HTTPS.
+
+```sh
+npm run typecheck
+npm test
+npm run build
+```
+
+La primera carga descarga los pesos del detector (~18.56 MB según el registro de implementación). Las imágenes se procesan en el dispositivo. La vigilancia se pausa si la pestaña queda oculta. Cambiar la línea reinicia el seguimiento.
 
 ## Arquitectura propuesta
 
