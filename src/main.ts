@@ -23,6 +23,7 @@ const lineHelpEl = document.getElementById('line-help') as HTMLElement;
 const suppressionInput = document.getElementById('suppression-input') as HTMLInputElement;
 const backendSelect = document.getElementById('backend-select') as HTMLSelectElement;
 const modelSelect = document.getElementById('model-select') as HTMLSelectElement | null;
+const roiSelect = document.getElementById('roi-select') as HTMLSelectElement | null;
 
 const statusCameraEl = document.getElementById('status-camera') as HTMLElement;
 const statusDetectorEl = document.getElementById('status-detector') as HTMLElement;
@@ -422,7 +423,8 @@ async function loopTick(): Promise<void> {
     let detections: Detection[];
     try {
       setAnalysisStage('Analizando imagen con el modelo');
-      detections = await detector.detect(videoEl);
+      const useRoi = !overlay.isEditing() && roiSelect?.value !== 'full';
+      detections = await detector.detect(videoEl, useRoi ? overlay.getLine() : undefined);
     } catch (err) {
       if (session !== sessionVersion) return;
       stopSurveillance();

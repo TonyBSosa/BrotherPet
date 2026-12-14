@@ -27,9 +27,9 @@ export class CameraModule {
     this.status = 'requesting';
 
     try {
-      // Try exact rear camera first
+      // Try exact rear camera first (720p avoids noisy 480p legacy streams on Android)
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { exact: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } },
+        video: { facingMode: { exact: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: false
       });
       return await this.attachStream(videoElement, stream, 'active_rear', 'Cámara trasera activa.');
@@ -45,7 +45,7 @@ export class CameraModule {
       // Fallback to front / default camera
       try {
         const fallbackStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+          video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
           audio: false
         });
         const track = fallbackStream.getVideoTracks()[0];

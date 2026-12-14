@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { DogDetector } from '../src/detector';
+import { DogDetector, computeLineRoi } from '../src/detector';
 import type { DetectorRequest, DetectorReply } from '../src/detector-protocol';
 
 class FakeWorker {
@@ -60,5 +60,28 @@ it('cancels a pending inference by terminating its worker, then can load again',
   await detector.load();
   expect(detector.isReady()).toBe(true);
   expect(FakeWorker.instances).toHaveLength(2);
+  detector.dispose();
+});
+
+it('crops around the crossing line ROI and maps detections back to full video coordinates', async () => {
+  setup();
+  const crop = computeLineRoi({ a: { x: 0.35, y: 0.5 }, b: { x: 0.65, y: 0.5 }, exteriorSide: 'negative' }, 1280, 720);
+  expect(crop.sx).toBeGreaterThan(0);
+  expect(crop.sy).toBeGreaterThan(0);
+  expect(crop.sw).toBeLessThan(1280);
+  expect(crop.sh).toBeLessThan(720);
+
+  const detector = new DogDetector();
+  await detector.load();
+  const detections = await detector.detect(
+    { readyState: 2, videoWidth: 1280, videoHeight: 720 } as HTMLVideoElement,
+    { a: { x: 0.35, y: 0.5 }, b: { x: 0.65, y: 0.5 }, exteriorSide: 'negative' }
+  );
+  const req = FakeWorker.instances[0].lastRequest;
+  expect(req?.type).toBe('detect');
+  if (req?.type === 'detect') {
+    expect(detections[0].bbox[0]).toBeCloseTo(crop.sx + (10 * crop.sw) / req.width, 3);
+    expect(detections[0].bbox[1]).toBeCloseTo(crop.sy + (20 * crop.sh) / req.height, 3);
+  }
   detector.dispose();
 });
