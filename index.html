@@ -3,114 +3,522 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>brotherPet · Vigilancia local</title>
+    <title>brotherPet · Tu viejo teléfono. Su nuevo guardián.</title>
+    <meta name="description" content="Convierte un teléfono que ya no usas en una cámara local que avisa cuando tu perro sale de casa, sin enviar video a la nube." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   </head>
-  <body>
-    <main class="app">
-      <header class="app-header">
-        <div class="brand-wrap">
-          <div class="brand-badge" aria-hidden="true">🐾</div>
-          <div>
-            <div class="brand-title-row">
-              <h1>brotherPet</h1>
-              <a href="/presentacion/" class="brand-link">Presentación</a>
-            </div>
-            <p class="subtitle">Vigilancia local con IA en el navegador + aviso en AWS · 0.3.0</p>
-          </div>
+  <body data-theme="light">
+    <!-- ═══════════════════════════════════════════════════════════
+         1. LANDING PAGE (Cálida, editorial, humana)
+         ═══════════════════════════════════════════════════════════ -->
+    <div id="landing-view" class="landing-shell">
+      <header class="site-nav">
+        <div class="container nav-inner">
+          <a href="#top" class="brand-lockup" aria-label="brotherPet inicio">
+            <svg class="brand-svg" width="34" height="34" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <rect x="4" y="4" width="56" height="56" rx="16" fill="#163F35"/>
+              <path d="M18 48V28C18 20.268 24.268 14 32 14C39.732 14 46 20.268 46 28V48" stroke="#68B89B" stroke-width="3.5" stroke-linecap="round"/>
+              <circle cx="25.5" cy="27.5" r="2.75" fill="#F8F7F2"/>
+              <circle cx="32" cy="24" r="2.75" fill="#F8F7F2"/>
+              <circle cx="38.5" cy="27.5" r="2.75" fill="#F8F7F2"/>
+              <path d="M25.5 39.5C25.5 35.6 28.4 33 32 33C35.6 33 38.5 35.6 38.5 39.5C38.5 41.7 36.8 43 34.8 43H29.2C27.2 43 25.5 41.7 25.5 39.5Z" fill="#F4A261"/>
+            </svg>
+            <span class="brand-name">brotherPet</span>
+          </a>
+          <nav class="nav-links" aria-label="Navegación principal">
+            <a href="#como-funciona">Cómo funciona</a>
+            <a href="#beneficios">Beneficios</a>
+            <a href="#privacidad">Privacidad</a>
+          </nav>
+          <button type="button" class="btn btn-brand js-open-start">Comenzar</button>
         </div>
-        <button id="toggle-btn" type="button" class="btn btn-primary">Iniciar vigilancia</button>
       </header>
 
-      <section class="cloud-bar" aria-label="Modo y sala compartida">
-        <label class="control-field" for="mode-select">
-          <span>Modo del teléfono</span>
-          <select id="mode-select">
-            <option value="camera" selected>Cámara (vigilar puerta)</option>
-            <option value="caregiver">Cuidador (recibir alertas)</option>
-          </select>
-        </label>
+      <main id="top">
+        <!-- 5.2 Hero -->
+        <section class="hero container">
+          <div class="hero-copy">
+            <span class="eyebrow">Cuidado inteligente sin cámaras nuevas</span>
+            <h1>Tu viejo teléfono.<br />Su nuevo guardián.</h1>
+            <p class="hero-lead">
+              Convierte ese teléfono que ya no utilizas en un vigilante inteligente que te avisa cuando tu perro sale de casa.
+            </p>
+            <div class="hero-actions">
+              <button type="button" class="btn btn-brand btn-lg js-open-start">Comenzar vigilancia</button>
+              <a href="#demostracion" class="btn btn-outline btn-lg">Ver cómo funciona</a>
+            </div>
+            <p class="microcopy">Sin comprar cámaras adicionales. Sin transmitir tus videos.</p>
+          </div>
 
-        <label class="control-field" for="room-input">
-          <span>Sala compartida</span>
-          <input id="room-input" type="text" maxlength="40" value="casa-1" placeholder="casa-1" />
-        </label>
+          <div class="hero-media">
+            <figure class="hero-photo-frame">
+              <img
+                src="/images/hero-dog.jpg"
+                alt="Perro mirando hacia el jardín desde una puerta abierta junto a un teléfono en soporte vigilando la salida"
+                width="1200"
+                height="675"
+                decoding="async"
+              />
+            </figure>
+            <aside class="floating-notif" aria-label="Ejemplo ilustrativo de notificación">
+              <div class="notif-dot" aria-hidden="true"></div>
+              <div class="notif-body">
+                <span class="notif-kicker">Mascota detectada · Ilustración</span>
+                <strong>Tu perro ha cruzado el límite</strong>
+                <span class="notif-time">Hace unos segundos</span>
+              </div>
+            </aside>
+          </div>
+        </section>
 
-        <button id="copy-caregiver-btn" type="button" class="btn btn-secondary">Copiar enlace Cuidador</button>
-        <span id="cloud-status" class="cloud-pill">AWS: listo</span>
-      </section>
+        <!-- 5.3 Demostración visual interactiva (aislada) -->
+        <section id="demostracion" class="demo-section">
+          <div class="container">
+            <div class="section-head">
+              <span class="eyebrow">Demostración interactiva</span>
+              <h2>Así detecta cuando cruza la puerta</h2>
+              <p>Simulación visual aislada: no activa la cámara real, no suena ni envía eventos.</p>
+            </div>
 
-      <section class="status-grid" aria-label="Estados del sistema">
-        <div class="status-card">
-          <span class="status-label">Cámara</span>
-          <strong id="status-camera" class="status-value">Inactiva</strong>
+            <div id="interactive-demo" class="demo-stage">
+              <div class="demo-canvas-wrap">
+                <div class="demo-live-pill"><span class="live-dot" aria-hidden="true"></span> EN VIVO</div>
+                <svg viewBox="0 0 420 280" class="demo-svg" role="img" aria-label="Simulación de cámara vigilando una puerta y un perro cruzando la línea virtual">
+                  <!-- Jardín exterior -->
+                  <rect x="0" y="0" width="420" height="145" fill="#DCE8DC"/>
+                  <ellipse cx="95" cy="52" rx="46" ry="30" fill="#8FB996" opacity="0.65"/>
+                  <ellipse cx="330" cy="48" rx="52" ry="32" fill="#8FB996" opacity="0.55"/>
+                  <!-- Piso interior -->
+                  <rect x="0" y="145" width="420" height="135" fill="#EFECE4"/>
+                  <!-- Marco de puerta -->
+                  <rect x="0" y="0" width="84" height="150" fill="#2A473E"/>
+                  <rect x="336" y="0" width="84" height="150" fill="#2A473E"/>
+                  <path d="M84 148 L120 280 L300 280 L336 148 Z" fill="#E6E1D5" opacity="0.65"/>
+                  <!-- Macetas -->
+                  <rect x="26" y="108" width="32" height="36" rx="6" fill="#C69C72"/>
+                  <circle cx="42" cy="96" r="16" fill="#5D8A66"/>
+                  <rect x="362" y="108" width="32" height="36" rx="6" fill="#C69C72"/>
+                  <circle cx="378" cy="96" r="16" fill="#5D8A66"/>
+
+                  <!-- Línea virtual interior / exterior -->
+                  <line x1="76" y1="146" x2="344" y2="146" stroke="#E76F51" stroke-width="4" stroke-dasharray="10 7" stroke-linecap="round"/>
+                  <rect x="166" y="114" width="88" height="22" rx="11" fill="#163F35"/>
+                  <text x="210" y="129" text-anchor="middle" fill="#F8F7F2" font-size="10" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">EXTERIOR ↑</text>
+                  <rect x="168" y="156" width="84" height="20" rx="10" fill="rgba(22, 63, 53, 0.14)"/>
+                  <text x="210" y="170" text-anchor="middle" fill="#163F35" font-size="10" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">INTERIOR</text>
+
+                  <!-- Perro + recuadro de detección -->
+                  <g id="demo-dog-group" transform="translate(210, 222)" style="transition: transform 0.7s ease;">
+                    <g id="demo-bbox" opacity="0" stroke="#22c55e" style="transition: opacity 0.3s ease;">
+                      <rect x="-38" y="-34" width="76" height="62" rx="8" fill="none" stroke-width="2.5"/>
+                      <rect x="-38" y="-52" width="52" height="17" rx="5" fill="#163F35" stroke="none"/>
+                      <text x="-12" y="-40" text-anchor="middle" fill="#F8F7F2" font-size="10" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">Perro</text>
+                    </g>
+                    <!-- Silueta amigable del perro -->
+                    <ellipse cx="0" cy="18" rx="22" ry="6" fill="rgba(17,24,39,0.14)"/>
+                    <path d="M-20 4 C-22 -12, -10 -18, 8 -14 C18 -12, 24 -4, 24 6 C24 14, 16 18, 8 18 L-12 18 C-18 18, -20 12, -20 4 Z" fill="#B97A45"/>
+                    <circle cx="0" cy="-14" r="14" fill="#C68750"/>
+                    <ellipse cx="-11" cy="-11" rx="5" ry="10" fill="#8D582E"/>
+                    <ellipse cx="11" cy="-11" rx="5" ry="10" fill="#8D582E"/>
+                    <circle cx="-4.5" cy="-16" r="2" fill="#1F2937"/>
+                    <circle cx="4.5" cy="-16" r="2" fill="#1F2937"/>
+                    <ellipse cx="0" cy="-10" rx="4" ry="2.8" fill="#1F2937"/>
+                    <!-- Punto de seguimiento -->
+                    <circle cx="0" cy="-2" r="4.5" fill="#F4A261" stroke="#111827" stroke-width="1.5"/>
+                  </g>
+                </svg>
+              </div>
+
+              <div class="demo-sidebar">
+                <div class="demo-phone-mock">
+                  <div class="mock-notch" aria-hidden="true"></div>
+                  <span class="mock-label">Teléfono cuidador</span>
+                  <div id="demo-phone-alert" class="mock-alert-card">
+                    <strong id="demo-phone-title">En espera</strong>
+                    <span id="demo-phone-sub">Sin novedades en la puerta</span>
+                  </div>
+                </div>
+                <p id="demo-step-caption" class="demo-caption">1. El perro descansa dentro de casa, en la zona permitida.</p>
+                <div class="demo-controls">
+                  <button id="demo-play-btn" type="button" class="btn btn-brand" aria-pressed="true">Pausar demo</button>
+                  <button id="demo-reset-btn" type="button" class="btn btn-outline">Reiniciar</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5.4 Cómo funciona -->
+        <section id="como-funciona" class="steps-section container">
+          <div class="section-head">
+            <span class="eyebrow">En tres pasos</span>
+            <h2>Listo en menos de un minuto</h2>
+          </div>
+
+          <div class="steps-grid">
+            <article class="step-card">
+              <div class="step-media">
+                <img src="/images/step-phone.jpg" alt="Teléfono reutilizado sobre un soporte apuntando a la puerta de entrada" loading="lazy" width="800" height="600" />
+              </div>
+              <div class="step-body">
+                <span class="step-num">01</span>
+                <h3>Reutiliza un teléfono</h3>
+                <p>Coloca un teléfono que ya no utilizas frente a la puerta o entrada que deseas vigilar.</p>
+              </div>
+            </article>
+
+            <article class="step-card">
+              <div class="step-media step-svg-wrap" aria-hidden="true">
+                <svg viewBox="0 0 260 180" class="step-mini-svg">
+                  <rect x="0" y="0" width="260" height="180" fill="#EAE6DC"/>
+                  <rect x="52" y="18" width="156" height="144" rx="8" fill="#FFFFFF" stroke="#163F35" stroke-width="2"/>
+                  <rect x="64" y="30" width="132" height="58" rx="4" fill="#DCE8DC"/>
+                  <rect x="64" y="92" width="132" height="58" rx="4" fill="#F8F7F2"/>
+                  <line x1="60" y1="90" x2="200" y2="90" stroke="#E76F51" stroke-width="3.5" stroke-dasharray="8 5"/>
+                  <circle cx="60" cy="90" r="7" fill="#163F35"/>
+                  <circle cx="200" cy="90" r="7" fill="#163F35"/>
+                  <path d="M130 82 L130 58 M123 65 L130 57 L137 65" stroke="#163F35" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                </svg>
+              </div>
+              <div class="step-body">
+                <span class="step-num">02</span>
+                <h3>Define el límite</h3>
+                <p>Marca una línea virtual para indicar por dónde puede salir tu perro y qué lado es el exterior.</p>
+              </div>
+            </article>
+
+            <article class="step-card">
+              <div class="step-media">
+                <img src="/images/caregiver-phone.jpg" alt="Persona en casa revisando una alerta en su teléfono junto a su perro" loading="lazy" width="800" height="533" />
+              </div>
+              <div class="step-body">
+                <span class="step-num">03</span>
+                <h3>Recibe alertas</h3>
+                <p>Cuando tu perro cruza el límite hacia el exterior, brotherPet envía un aviso al dispositivo cuidador.</p>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- 5.5 Beneficios e impacto (composición editorial asimétrica) -->
+        <section id="beneficios" class="benefits-section container">
+          <div class="benefits-intro">
+            <span class="eyebrow">Impacto y propósito</span>
+            <h2>Cuidar mejor sin generar más desechos</h2>
+            <p>Diseñado para hogares reales que buscan tranquilidad cotidiana con tecnología accesible y responsable.</p>
+          </div>
+
+          <div class="pillars-layout">
+            <article class="pillar pillar-featured">
+              <svg class="pillar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M12 21s-7-4.35-9-9.5C1.6 7.9 4.2 4.5 7.8 4.5c2 0 3.4 1.1 4.2 2.3.8-1.2 2.2-2.3 4.2-2.3 3.6 0 6.2 3.4 4.8 7-2 5.15-9 9.5-9 9.5Z"/>
+              </svg>
+              <h3>Bienestar animal</h3>
+              <p>Ayuda a detectar salidas accidentales de tu perro antes de que se aleje de casa.</p>
+            </article>
+
+            <article class="pillar">
+              <svg class="pillar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 3c2.5 2.5 4 5.5 4 9"/><path d="M21 3v6h-6"/>
+              </svg>
+              <h3>Sostenibilidad</h3>
+              <p>Dale una segunda vida útil a dispositivos electrónicos que ya no utilizas.</p>
+            </article>
+
+            <article class="pillar">
+              <svg class="pillar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M12 18h.01"/>
+              </svg>
+              <h3>Accesibilidad económica</h3>
+              <p>Aprovecha teléfonos existentes sin necesidad de adquirir cámaras especializadas ni suscripciones.</p>
+            </article>
+
+            <article class="pillar">
+              <svg class="pillar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/>
+              </svg>
+              <h3>Privacidad</h3>
+              <p>Las imágenes se procesan directamente en el teléfono, sin transmitir fotografías ni video a la nube.</p>
+            </article>
+          </div>
+        </section>
+
+        <!-- 5.6 Privacidad desde el diseño -->
+        <section id="privacidad" class="privacy-band">
+          <div class="container privacy-grid">
+            <div>
+              <span class="eyebrow eyebrow-light">Privacidad desde el diseño</span>
+              <h2>Lo que ocurre en tu hogar, permanece en tu hogar.</h2>
+              <p class="privacy-note">
+                brotherPet es una herramienta de apoyo para el cuidado cotidiano; no sustituye barreras físicas ni garantiza evitar escapes por sí sola.
+              </p>
+            </div>
+            <ul class="privacy-points">
+              <li>
+                <strong>Procesamiento en el dispositivo</strong>
+                <span>La inteligencia artificial analiza cada imagen dentro del propio navegador del teléfono cámara.</span>
+              </li>
+              <li>
+                <strong>Cero transmisión de video</strong>
+                <span>Ninguna fotografía, grabación o fragmento de cámara se envía o guarda en servidores externos.</span>
+              </li>
+              <li>
+                <strong>Solo avisos esenciales</strong>
+                <span>Únicamente se comparten los eventos necesarios para notificar una salida o regreso al dispositivo cuidador.</span>
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- 5.7 Powered by AWS -->
+        <section class="aws-section container">
+          <div class="section-head">
+            <span class="eyebrow">Arquitectura en la nube</span>
+            <h2>Inteligencia local. Conexión en la nube.</h2>
+            <p>Procesar localmente protege tu hogar; AWS conecta ambos teléfonos al instante con mínimo volumen de datos.</p>
+          </div>
+
+          <div class="aws-diagram" role="region" aria-label="Flujo de comunicación con AWS">
+            <div class="aws-step"><span>Teléfono cámara</span><small>Detección local mediante IA</small></div>
+            <div class="aws-arrow" aria-hidden="true">→</div>
+            <div class="aws-step"><span>Evento ligero</span><small>Solo aviso de salida o regreso</small></div>
+            <div class="aws-arrow" aria-hidden="true">→</div>
+            <div class="aws-step aws-step-cloud"><span>AWS</span><small>Amplify · API Gateway · Lambda · DynamoDB</small></div>
+            <div class="aws-arrow" aria-hidden="true">→</div>
+            <div class="aws-step"><span>Teléfono cuidador</span><small>Alerta y registro reciente</small></div>
+          </div>
+
+          <div class="aws-services-row">
+            <span class="aws-chip">AWS Amplify</span>
+            <span class="aws-chip">Amazon API Gateway</span>
+            <span class="aws-chip">AWS Lambda</span>
+            <span class="aws-chip">Amazon DynamoDB</span>
+            <a href="/tecnologia.html" class="tech-link">Conoce nuestra tecnología →</a>
+          </div>
+        </section>
+
+        <!-- 5.8 CTA Final -->
+        <section class="final-cta container">
+          <div class="final-cta-card">
+            <h2>Ese teléfono que tienes guardado puede ayudarte a cuidar a quien más quieres.</h2>
+            <button type="button" class="btn btn-warm btn-lg js-open-start">Empieza a proteger a tu mascota</button>
+          </div>
+        </section>
+      </main>
+
+      <!-- 5.9 Footer -->
+      <footer class="site-footer">
+        <div class="container footer-inner">
+          <div class="footer-brand">
+            <span class="brand-name">brotherPet</span>
+            <p>Tu viejo teléfono. Su nuevo guardián.</p>
+          </div>
+          <div class="footer-links">
+            <a href="#como-funciona">Cómo funciona</a>
+            <a href="#privacidad">Privacidad</a>
+            <a href="/tecnologia.html">Sobre la tecnología</a>
+            <a href="https://github.com/TonyBSosa/BrotherPet" target="_blank" rel="noopener noreferrer">GitHub</a>
+          </div>
+          <p class="footer-meta">Proyecto participante en el Hackatón Código Facilito + AWS.</p>
         </div>
-        <div class="status-card">
-          <span class="status-label">Detector</span>
-          <strong id="status-detector" class="status-value">Inactivo</strong>
+      </footer>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         2. NUEVA EXPERIENCIA DE INICIO (Modo Cámara vs Modo Cuidador)
+         ═══════════════════════════════════════════════════════════ -->
+    <div id="picker-view" class="picker-shell" hidden>
+      <div class="picker-container">
+        <div class="picker-top">
+          <button id="picker-back-btn" type="button" class="btn btn-outline">← Volver al inicio</button>
+          <div class="brand-lockup">
+            <img src="/favicon.svg" alt="" width="28" height="28" />
+            <span class="brand-name">brotherPet</span>
+          </div>
         </div>
-        <div class="status-card">
-          <span class="status-label">Vigilancia</span>
-          <strong id="status-surveillance" class="status-value">Detenida</strong>
+
+        <div class="picker-head">
+          <h1>¿Cómo vas a usar este teléfono?</h1>
+          <p>Elige un rol para este dispositivo. Podrás cambiarlo más adelante si lo necesitas.</p>
         </div>
-        <div class="status-card">
-          <span class="status-label">Audio</span>
-          <strong id="status-audio" class="status-value">Bloqueado</strong>
+
+        <div class="picker-grid">
+          <article class="role-card">
+            <div class="role-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                <circle cx="12" cy="13" r="4"/>
+              </svg>
+            </div>
+            <h2>Modo Cámara</h2>
+            <p>Convierte este dispositivo en una cámara inteligente que vigila la salida de tu mascota.</p>
+            <button id="pick-camera-btn" type="button" class="btn btn-brand btn-lg">Configurar cámara</button>
+          </article>
+
+          <article class="role-card">
+            <div class="role-icon role-icon-warm" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+              </svg>
+            </div>
+            <h2>Modo Cuidador</h2>
+            <p>Recibe alertas cuando tu mascota salga o regrese.</p>
+            <button id="pick-caregiver-btn" type="button" class="btn btn-outline btn-lg">Recibir alertas</button>
+          </article>
         </div>
-      </section>
+
+        <div class="picker-link-box">
+          <label for="picker-room-input">
+            <strong>Código para vincular dispositivos</strong>
+            <span>Usa el mismo código en el teléfono cámara y en el del cuidador.</span>
+          </label>
+          <input id="picker-room-input" type="text" maxlength="40" value="casa-1" placeholder="Ej. hogar-482" />
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         3. PANEL DE VIGILANCIA (Modo Cámara / Modo Cuidador - Oscuro)
+         ═══════════════════════════════════════════════════════════ -->
+    <main id="workspace-view" class="app" hidden>
+      <header class="app-header">
+        <div class="brand-wrap">
+          <button id="workspace-back-btn" type="button" class="icon-btn" aria-label="Cambiar modo" title="Cambiar modo">←</button>
+          <img src="/favicon.svg" alt="" width="32" height="32" class="workspace-logo" />
+          <div>
+            <h1 id="workspace-title">Modo Cámara</h1>
+            <p class="subtitle" id="workspace-subtitle">Procesamiento local en este teléfono</p>
+          </div>
+        </div>
+        <div class="header-right">
+          <span id="cloud-status" class="cloud-pill">Conectado</span>
+          <button id="open-settings-btn" type="button" class="icon-btn" aria-label="Ajustes avanzados" title="Ajustes avanzados">⚙️</button>
+        </div>
+      </header>
 
       <p id="banner-alert" class="banner" role="status" hidden></p>
-      <p id="crossing-status">Esperando iniciar vigilancia.</p>
 
+      <!-- Estado general de vigilancia -->
+      <section class="status-strip" aria-label="Estado del sistema">
+        <div class="status-main">
+          <strong id="status-surveillance">Vigilancia sin iniciar</strong>
+          <p id="crossing-status">Prepara el límite y pulsa Iniciar vigilancia.</p>
+        </div>
+        <div class="status-pills">
+          <span class="mini-pill"><span class="mini-label">Cámara:</span> <strong id="status-camera">Sin iniciar</strong></span>
+          <span class="mini-pill"><span class="mini-label">Sonido:</span> <strong id="status-audio">Activar sonido</strong></span>
+        </div>
+      </section>
+
+      <!-- Panel Modo Cuidador -->
       <section id="caregiver-panel" class="caregiver-panel" aria-label="Panel del cuidador" hidden>
+        <div class="caregiver-hero-card">
+          <span class="caregiver-kicker">Último estado conocido</span>
+          <h2 id="caregiver-last-headline">No se han detectado salidas.</h2>
+          <p id="caregiver-status" class="hint">Activa la escucha para recibir avisos del dispositivo cámara.</p>
+        </div>
+
         <div class="caregiver-actions">
-          <button id="caregiver-toggle-btn" type="button" class="btn btn-primary">Activar escucha de alertas</button>
-          <button id="caregiver-test-alarm-btn" type="button" class="btn btn-secondary">Probar alarma</button>
+          <button id="caregiver-toggle-btn" type="button" class="btn btn-primary btn-lg">Activar escucha de alertas</button>
+          <button id="caregiver-test-alarm-btn" type="button" class="btn btn-secondary">Probar sonido</button>
           <button id="caregiver-silence-btn" type="button" class="btn btn-secondary">Silenciar alarma</button>
         </div>
-        <p id="caregiver-status" class="hint">Listo para escuchar eventos de AWS DynamoDB.</p>
-        <p class="hint">
-          Mantén esta pestaña abierta en primer plano. Si bloqueas la pantalla o cambias de app, el navegador pausa el audio y las consultas a AWS.
+
+        <div class="caregiver-link-row">
+          <label class="control-field" for="caregiver-room-input">
+            <span>Vincular dispositivos (código compartido)</span>
+            <input id="caregiver-room-input" type="text" maxlength="40" value="casa-1" placeholder="Ej. hogar-482" />
+          </label>
+        </div>
+
+        <p class="hint caregiver-notice">
+          Mantén esta página abierta y en primer plano para escuchar alertas. Si bloqueas la pantalla o cambias de aplicación, el navegador pausa el sonido y las actualizaciones.
         </p>
       </section>
 
-      <section class="stage-section" aria-label="Vista de cámara y línea de cruce">
+      <!-- Vista principal de cámara -->
+      <section class="stage-section" aria-label="Vista de cámara y límite">
         <div class="video-stage">
           <video id="camera-video" playsinline muted></video>
           <canvas id="overlay-canvas"></canvas>
+          <span id="live-badge" class="live-badge" hidden><span class="live-dot" aria-hidden="true"></span> EN VIVO</span>
           <span id="camera-rate" hidden></span>
         </div>
-        <div class="quick-line" role="group" aria-label="Dirección de salida en pantalla">
-          <strong>¿Hacia dónde sale el perro en pantalla?</strong>
-          <button type="button" class="btn btn-secondary" id="exit-left">← Izquierda</button>
-          <button type="button" class="btn btn-secondary" id="exit-right">Derecha →</button>
-          <button type="button" class="btn btn-secondary" id="exit-up">↑ Arriba</button>
-          <button type="button" class="btn btn-secondary" id="exit-down">↓ Abajo</button>
+
+        <!-- Configuración guiada del límite (solo visible al editar) -->
+        <div id="line-setup-guide" class="line-setup-guide" hidden>
+          <p id="line-help" class="guide-step" role="status">1. Toca dos puntos sobre la imagen para marcar la salida.</p>
+          <div class="quick-line" role="group" aria-label="Atajos de dirección">
+            <span class="quick-label">O elige una dirección rápida:</span>
+            <button type="button" class="btn btn-secondary" id="exit-left">← Izquierda</button>
+            <button type="button" class="btn btn-secondary" id="exit-right">Derecha →</button>
+            <button type="button" class="btn btn-secondary" id="exit-up">↑ Arriba</button>
+            <button type="button" class="btn btn-secondary" id="exit-down">↓ Abajo</button>
+          </div>
+          <div class="guide-actions">
+            <button id="flip-side-btn" type="button" class="btn btn-secondary">Cambiar lado exterior</button>
+            <button id="finish-line-btn" type="button" class="btn btn-primary">Guardar límite</button>
+          </div>
         </div>
-        <p id="line-help" class="hint" role="status">Salida hacia arriba ↑</p>
-        <p class="hint">
-          Elige una dirección para centrar la línea. Para ajustarla, pulsa <strong>Configurar línea</strong> y toca los dos extremos.
-          El punto amarillo debe cruzar la línea roja hacia EXTERIOR.
-        </p>
       </section>
 
-      <section class="controls-bar" aria-label="Configuración">
-        <button id="edit-line-btn" type="button" class="btn btn-secondary" aria-pressed="false">Configurar línea (2 toques)</button>
-        <button id="flip-side-btn" type="button" class="btn btn-secondary">Cambiar lado exterior</button>
-        <button id="test-alarm-btn" type="button" class="btn btn-secondary">Probar alarma</button>
+      <!-- Controles esenciales Modo Cámara -->
+      <section class="controls-bar" aria-label="Controles principales">
+        <button id="toggle-btn" type="button" class="btn btn-primary btn-lg">Iniciar vigilancia</button>
+        <button id="edit-line-btn" type="button" class="btn btn-secondary" aria-pressed="false">Ajustar límite</button>
+        <button id="copy-caregiver-btn" type="button" class="btn btn-secondary">Compartir acceso con cuidador</button>
+        <button id="test-alarm-btn" type="button" class="btn btn-secondary">Activar sonido</button>
         <button id="silence-alarm-btn" type="button" class="btn btn-secondary">Silenciar alarma</button>
+      </section>
 
-        <details class="advanced-settings">
-          <summary>Ajustes avanzados del detector</summary>
-          <div class="advanced-grid">
-            <a href="?backend=wasm" class="btn btn-secondary">Reiniciar en modo fluido</a>
+      <!-- Eventos recientes -->
+      <section class="events-section" aria-label="Alertas recientes">
+        <div class="events-header">
+          <h2 id="events-title">Alertas recientes</h2>
+          <span id="events-count" class="badge">0</span>
+        </div>
+        <ul id="events-list" class="events-list">
+          <li class="events-empty">No se han detectado salidas en esta sesión.</li>
+        </ul>
+      </section>
+
+      <p class="privacy-footer-note">
+        Las imágenes se analizan únicamente en este dispositivo. Solo se comparten avisos ligeros cuando se vincula un cuidador.
+      </p>
+
+      <!-- Ajustes avanzados y diagnóstico (oculto en modal secundario) -->
+      <dialog id="settings-modal" class="settings-modal" aria-labelledby="settings-title">
+        <div class="settings-card">
+          <div class="settings-head">
+            <h2 id="settings-title">Ajustes avanzados y diagnóstico</h2>
+            <button id="close-settings-btn" type="button" class="icon-btn" aria-label="Cerrar ajustes">✕</button>
+          </div>
+
+          <div class="settings-grid">
+            <label class="control-field" for="mode-select">
+              <span>Modo del dispositivo</span>
+              <select id="mode-select">
+                <option value="camera" selected>Modo Cámara</option>
+                <option value="caregiver">Modo Cuidador</option>
+              </select>
+            </label>
+
+            <label class="control-field" for="room-input">
+              <span>Código de vínculo</span>
+              <input id="room-input" type="text" maxlength="40" value="casa-1" />
+            </label>
 
             <label class="control-field" for="suppression-input">
-              <span>Supresión (s)</span>
+              <span>Pausa entre alertas (s)</span>
               <input id="suppression-input" type="number" min="0" max="60" step="1" value="5" />
             </label>
 
             <label class="control-field" for="backend-select">
-              <span>Backend TF.js</span>
+              <span>Motor de inferencia</span>
               <select id="backend-select">
                 <option value="auto" selected>Automático (GPU → WASM)</option>
                 <option value="wasm">WASM (CPU rápida)</option>
@@ -119,7 +527,7 @@
             </label>
 
             <label class="control-field" for="model-select">
-              <span>Modelo detector</span>
+              <span>Precisión del detector</span>
               <select id="model-select">
                 <option value="mobilenet_v2" selected>Preciso (MobileNet V2)</option>
                 <option value="lite_mobilenet_v2">Rápido (Lite V2)</option>
@@ -127,34 +535,30 @@
             </label>
 
             <label class="control-field" for="roi-select">
-              <span>Enfoque</span>
+              <span>Área de análisis</span>
               <select id="roi-select">
                 <option value="line" selected>Cerca de la línea (ROI)</option>
                 <option value="full">Imagen completa</option>
               </select>
             </label>
           </div>
-        </details>
-      </section>
 
-      <section class="metrics-bar" aria-label="Métricas de rendimiento">
-        <div>Carga del modelo: <strong id="metric-load">—</strong></div>
-        <div>Latencia de inferencia: <strong id="metric-inference">—</strong></div>
-        <div>Imágenes analizadas por segundo: <strong id="metric-rate">—</strong></div>
-        <div>Imágenes analizadas en esta sesión: <strong id="metric-frames">0</strong></div>
-        <div>Paso del análisis: <strong id="analysis-step">Sin iniciar</strong></div>
-      </section>
-      <p id="sampling-warning" class="hint" hidden>El análisis va lento: puede perder salidas rápidas. Mejora la iluminación y amplía el recorrido visible antes y después de la línea.</p>
+          <section class="metrics-bar" aria-label="Diagnóstico técnico">
+            <div>Detector: <strong id="status-detector">Inactivo</strong></div>
+            <div>Carga: <strong id="metric-load">—</strong></div>
+            <div>Latencia: <strong id="metric-inference">—</strong></div>
+            <div>Frecuencia: <strong id="metric-rate">—</strong> img/s</div>
+            <div>Cuadros: <strong id="metric-frames">0</strong></div>
+            <div>Etapa: <strong id="analysis-step">Sin iniciar</strong></div>
+          </section>
+          <p id="sampling-warning" class="hint" hidden>El análisis va lento en este dispositivo; mejora la iluminación o cambia a modo Rápido.</p>
 
-      <section class="events-section" aria-label="Registro de eventos">
-        <div class="events-header">
-          <h2 id="events-title">Eventos de salida (Local + AWS)</h2>
-          <span id="events-count" class="badge">0</span>
+          <div class="settings-footer">
+            <a href="?backend=wasm" class="btn btn-secondary">Reiniciar en modo fluido</a>
+            <a href="/tecnologia.html" class="btn btn-secondary">Sobre la tecnología</a>
+          </div>
         </div>
-        <ul id="events-list" class="events-list">
-          <li class="events-empty">Sin eventos registrados en esta sesión.</li>
-        </ul>
-      </section>
+      </dialog>
     </main>
 
     <script type="module" src="/src/main.ts"></script>

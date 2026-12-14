@@ -13,6 +13,12 @@ export default defineConfig({
     }
   },
   build: {
-    target: 'es2022'
+    target: 'es2022',
+    rollupOptions: {
+      input: {
+        main: 'index.html',
+        tecnologia: 'tecnologia.html'
+      }
+    }
   }
 });

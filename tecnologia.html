@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Sobre la tecnología · brotherPet</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #F8F7F2;
+        --surface: #FFFFFF;
+        --ink: #111827;
+        --muted: #4B5563;
+        --brand: #163F35;
+        --brand-soft: #68B89B;
+        --accent: #F4A261;
+        --border: rgba(22, 63, 53, 0.14);
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.6;
+      }
+      .wrap {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 1.5rem 1.25rem 4rem;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding-bottom: 1.5rem;
+        border-bottom: 1px solid var(--border);
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.65rem;
+        text-decoration: none;
+        color: var(--brand);
+        font-weight: 800;
+        font-size: 1.15rem;
+      }
+      .nav-actions {
+        display: flex;
+        gap: 0.65rem;
+        flex-wrap: wrap;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 0.55rem 1.1rem;
+        border-radius: 10px;
+        font-weight: 600;
+        font-size: 0.92rem;
+        text-decoration: none;
+        border: 1px solid var(--border);
+        color: var(--brand);
+        background: var(--surface);
+      }
+      .btn-primary {
+        background: var(--brand);
+        color: #F8F7F2;
+        border-color: var(--brand);
+      }
+      h1 {
+        font-size: clamp(1.85rem, 4vw, 2.6rem);
+        letter-spacing: -0.025em;
+        color: var(--brand);
+        margin: 2rem 0 0.75rem;
+        line-height: 1.15;
+      }
+      .lead {
+        font-size: 1.08rem;
+        color: var(--muted);
+        max-width: 68ch;
+        margin: 0 0 2.25rem;
+      }
+      section {
+        margin-top: 2.5rem;
+      }
+      h2 {
+        font-size: 1.35rem;
+        color: var(--brand);
+        margin: 0 0 0.85rem;
+        letter-spacing: -0.015em;
+      }
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 1rem;
+      }
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 1.25rem 1.35rem;
+      }
+      .panel h3 {
+        margin: 0 0 0.45rem;
+        font-size: 1.02rem;
+        color: var(--brand);
+      }
+      .panel p, .panel li {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.94rem;
+      }
+      .panel ul {
+        margin: 0.5rem 0 0;
+        padding-left: 1.15rem;
+        display: grid;
+        gap: 0.4rem;
+      }
+      .diagram-box {
+        background: #111827;
+        color: #F8F7F2;
+        border-radius: 16px;
+        padding: 1.35rem;
+        overflow-x: auto;
+      }
+      .diagram-flow {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 0.85rem;
+        align-items: stretch;
+      }
+      .node {
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(104, 184, 155, 0.35);
+        border-radius: 12px;
+        padding: 0.9rem;
+      }
+      .node strong {
+        display: block;
+        color: #68B89B;
+        font-size: 0.82rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-bottom: 0.3rem;
+      }
+      .node span {
+        font-size: 0.88rem;
+        color: #E5E7EB;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.86em;
+        background: rgba(22, 63, 53, 0.08);
+        padding: 0.1rem 0.35rem;
+        border-radius: 5px;
+      }
+      .limits {
+        border-left: 4px solid var(--accent);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <a href="/" class="brand">
+          <img src="/favicon.svg" alt="" width="32" height="32" />
+          <span>brotherPet · Arquitectura</span>
+        </a>
+        <div class="nav-actions">
+          <a href="/" class="btn">Volver al inicio</a>
+          <a href="/?start=1" class="btn btn-primary">Abrir aplicación</a>
+        </div>
+      </header>
+
+      <h1>Ingeniería orientada a privacidad, latencia real y bajo costo</h1>
+      <p class="lead">
+        Documentación técnica verificada para el jurado del hackatón Código Facilito + AWS. Describe únicamente los componentes implementados en el repositorio y probados en dispositivos reales.
+      </p>
+
+      <section>
+        <h2>Arquitectura del sistema</h2>
+        <div class="diagram-box" role="region" aria-label="Diagrama de flujo del sistema">
+          <div class="diagram-flow">
+            <div class="node">
+              <strong>1. Teléfono Cámara</strong>
+              <span>Captura trasera 720p, recorte ROI alrededor de la línea A–B y transferencia <code>ImageBitmap</code> al Web Worker.</span>
+            </div>
+            <div class="node">
+              <strong>2. IA Local</strong>
+              <span>TensorFlow.js + COCO-SSD (<code>MobileNet V2</code> / <code>Lite V2</code>) sobre WebGL2 en <code>OffscreenCanvas</code> o WASM SIMD.</span>
+            </div>
+            <div class="node">
+              <strong>3. Tracking y Cruce</strong>
+              <span>Asociación por velocidad EMA + IoU, histéresis de confianza (0.35/0.20) y detección por cruce o zona exterior.</span>
+            </div>
+            <div class="node">
+              <strong>4. AWS (us-east-2)</strong>
+              <span>Amplify Gen 3 (HTTPS), API Gateway HTTP API, Lambda <code>nodejs20.x</code> y DynamoDB (<code>PAY_PER_REQUEST</code>, TTL 7 días).</span>
+            </div>
+            <div class="node">
+              <strong>5. Teléfono Cuidador</strong>
+              <span>Polling cada 2 s a <code>GET /events</code>, alarma con Web Audio API y silencio automático al confirmar retorno.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid-2">
+        <div class="panel">
+          <h3>Inteligencia artificial local</h3>
+          <p>Se utiliza el modelo preentrenado COCO-SSD de TensorFlow.js ejecutado en un Web Worker dedicado para no bloquear la interfaz ni el audio.</p>
+          <ul>
+            <li>Backend automático: WebGL2 en <code>OffscreenCanvas</code> con respaldo automático a WASM SIMD.</li>
+            <li>Recorte ROI centrado en la línea para aumentar la densidad de píxeles sobre el umbral de salida.</li>
+            <li>No se entrena ni ajusta con grabaciones privadas; el modelo detecta la clase genérica <code>dog</code>.</li>
+          </ul>
+        </div>
+
+        <div class="panel">
+          <h3>Seguimiento y cruce de límite</h3>
+          <p><code>CentroidTracker</code> predice desplazamiento con media móvil exponencial (EMA) e IoU para sostener el seguimiento durante movimientos rápidos.</p>
+          <ul>
+            <li>Banda de histéresis alrededor del segmento <code>A–B</code> para evitar oscilaciones.</li>
+            <li>Dispara salida al cruzar de interior a exterior o tras 2 cuadros sostenidos en zona exterior.</li>
+            <li>El retorno requiere 2 detecciones confirmadas en interior para silenciar y rearmar.</li>
+          </ul>
+        </div>
+
+        <div class="panel">
+          <h3>Servicios AWS y retención</h3>
+          <ul>
+            <li><strong>AWS Amplify Gen 3:</strong> hosting estático HTTPS necesario para <code>getUserMedia</code> y Web Workers.</li>
+            <li><strong>Amazon API Gateway:</strong> rutas <code>POST /events</code> y <code>GET /events</code>.</li>
+            <li><strong>AWS Lambda:</strong> validación de sala, evento y confianza en <code>aws/lambda/events.mjs</code>.</li>
+            <li><strong>Amazon DynamoDB:</strong> tabla <code>brotherpet-events</code> con expiración TTL automática a 7 días.</li>
+          </ul>
+        </div>
+
+        <div class="panel">
+          <h3>Privacidad y seguridad</h3>
+          <ul>
+            <li>Ningún fotograma, foto o video abandona el dispositivo.</li>
+            <li>Solo se envían eventos JSON ligeros (<code>roomId</code>, <code>eventType</code>, <code>trackId</code>, <code>crossingId</code>, <code>timestamp</code>, <code>confidence</code>).</li>
+            <li><strong>Riesgo documentado:</strong> los códigos de sala simples o predecibles permiten que un tercero consulte eventos si conoce el nombre; se genera un código aleatorio por defecto y se recomienda usar códigos no triviales.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="panel limits">
+        <h2>Limitaciones actuales y decisiones arquitectónicas</h2>
+        <ul>
+          <li>El navegador pausa cámara, inferencia, polling y Web Audio si la pestaña pasa a segundo plano o se bloquea la pantalla (en ambos teléfonos).</li>
+          <li>El seguimiento es posicional; no distingue individuos si hay varios perros similares en cuadro.</li>
+          <li>Si falla la conexión en el teléfono cámara, los eventos se encolan en <code>localStorage</code> (hasta 50) y se reenvían al reconectar.</li>
+          <li>Repositorio y documentación completa: <a href="https://github.com/TonyBSosa/BrotherPet" target="_blank" rel="noopener noreferrer">github.com/TonyBSosa/BrotherPet</a>.</li>
+        </ul>
+      </section>
+    </div>
+  </body>
+</html>

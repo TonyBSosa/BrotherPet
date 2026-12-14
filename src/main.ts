@@ -3,6 +3,7 @@ import { AlarmModule } from './alarm';
 import { CameraModule } from './camera';
 import { CaregiverPoller, CloudEventPublisher, sanitizeRoomId, type CloudEvent } from './cloudSync';
 import { CrossingDetector } from './crossing';
+import { initInteractiveDemo } from './demo';
 import { DogDetector, type InferenceBackend, type ModelBase } from './detector';
 import { EventLog } from './eventLog';
 import { directions, OverlayController } from './overlay';
@@ -34,6 +35,25 @@ const caregiverToggleBtn = document.getElementById('caregiver-toggle-btn') as HT
 const caregiverTestAlarmBtn = document.getElementById('caregiver-test-alarm-btn') as HTMLButtonElement | null;
 const caregiverSilenceBtn = document.getElementById('caregiver-silence-btn') as HTMLButtonElement | null;
 const caregiverStatusEl = document.getElementById('caregiver-status') as HTMLElement | null;
+const caregiverLastHeadlineEl = document.getElementById('caregiver-last-headline') as HTMLElement | null;
+const caregiverHeroCardEl = document.querySelector?.('.caregiver-hero-card') as HTMLElement | null ?? null;
+const caregiverRoomInput = document.getElementById('caregiver-room-input') as HTMLInputElement | null;
+const pickerRoomInput = document.getElementById('picker-room-input') as HTMLInputElement | null;
+const landingView = document.getElementById('landing-view') as HTMLElement | null;
+const pickerView = document.getElementById('picker-view') as HTMLElement | null;
+const workspaceView = document.getElementById('workspace-view') as HTMLElement | null;
+const pickerBackBtn = document.getElementById('picker-back-btn') as HTMLButtonElement | null;
+const pickCameraBtn = document.getElementById('pick-camera-btn') as HTMLButtonElement | null;
+const pickCaregiverBtn = document.getElementById('pick-caregiver-btn') as HTMLButtonElement | null;
+const workspaceBackBtn = document.getElementById('workspace-back-btn') as HTMLButtonElement | null;
+const workspaceTitleEl = document.getElementById('workspace-title') as HTMLElement | null;
+const workspaceSubtitleEl = document.getElementById('workspace-subtitle') as HTMLElement | null;
+const lineSetupGuideEl = document.getElementById('line-setup-guide') as HTMLElement | null;
+const finishLineBtn = document.getElementById('finish-line-btn') as HTMLButtonElement | null;
+const liveBadgeEl = document.getElementById('live-badge') as HTMLElement | null;
+const openSettingsBtn = document.getElementById('open-settings-btn') as HTMLButtonElement | null;
+const closeSettingsBtn = document.getElementById('close-settings-btn') as HTMLButtonElement | null;
+const settingsModal = document.getElementById('settings-modal') as HTMLDialogElement | null;
 const eventsTitleEl = document.getElementById('events-title') as HTMLElement | null;
 
 const statusCameraEl = document.getElementById('status-camera') as HTMLElement;
@@ -71,7 +91,11 @@ function updateCloudBadge(text: string, offline = false): void {
 
 const cloudPublisher = new CloudEventPublisher({
   onStatusChange: (status) => {
-    updateCloudBadge(`AWS: ${status.message}`, status.state === 'offline_queued' || status.state === 'error');
+    const offline = status.state === 'offline_queued' || status.state === 'error';
+    const text = offline
+      ? status.pendingCount > 0 ? `Sin conexión (${status.pendingCount} pendiente)` : 'Sin conexión'
+      : 'Conectado';
+    updateCloudBadge(text, offline);
   }
 });
 
@@ -83,21 +107,29 @@ const caregiverPoller = new CaregiverPoller({
     caregiverEvents = events;
     renderEvents();
   },
-  onNewExit: (ev) => {
-    showBanner(`¡Alerta! ${ev.trackId} salió en la sala ${ev.roomId} (${(ev.confidence * 100).toFixed(0)}%).`, true);
+  onNewExit: () => {
+    if (caregiverLastHeadlineEl) caregiverLastHeadlineEl.textContent = 'Tu perro ha cruzado el límite.';
+    caregiverHeroCardEl?.classList?.add('is-alert');
+    showBanner('Tu perro ha cruzado el límite.', true);
     void alarm.playAlarm().then((played) => {
       if (!played) {
-        showBanner('¡Alerta recibida de AWS, pero el audio está bloqueado! Toca "Probar alarma".', true);
+        showBanner('Tu perro ha cruzado el límite. Toca "Probar sonido" para escuchar alertas.', true);
       }
     });
   },
-  onNewReturn: (ev) => {
+  onNewReturn: () => {
     alarm.silence();
-    showBanner(`Retorno confirmado en sala ${ev.roomId} (${ev.trackId}). Alarma silenciada.`);
+    if (caregiverLastHeadlineEl) caregiverLastHeadlineEl.textContent = 'Se ha detectado el regreso de tu perro.';
+    caregiverHeroCardEl?.classList?.remove('is-alert');
+    showBanner('Se ha detectado el regreso de tu perro.');
   },
-  onStatus: (ok, message) => {
-    updateCloudBadge(message, !ok);
-    if (caregiverStatusEl) caregiverStatusEl.textContent = message;
+  onStatus: (ok) => {
+    updateCloudBadge(ok ? 'Conectado' : 'Sin conexión', !ok);
+    if (caregiverStatusEl) {
+      caregiverStatusEl.textContent = ok
+        ? 'Escucha activa. Te avisaremos si cruza el límite.'
+        : 'Sin conexión en este momento. Reintentando automáticamente.';
+    }
   }
 });
 
@@ -123,19 +155,36 @@ backendSelect.value = requestedBackend === 'webgl'
   : requestedBackend === 'wasm' || requestedBackend === 'cpu'
     ? 'wasm'
     : 'auto';
-const requestedRoom = urlParams.get('room');
-if (roomInput) {
-  const savedRoom = typeof localStorage !== 'undefined' ? localStorage.getItem('brotherpet_room_id') : null;
-  roomInput.value = sanitizeRoomId(requestedRoom || savedRoom || 'casa-1');
+function defaultRoomCode(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(3);
+    crypto.getRandomValues(bytes);
+    const suffix = Array.from(bytes, (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 5);
+    return `hogar-${suffix}`;
+  }
+  return 'hogar-demo';
 }
+
+const requestedRoom = urlParams.get('room');
+const savedRoom = typeof localStorage !== 'undefined' ? localStorage.getItem('brotherpet_room_id') : null;
+const initialRoom = sanitizeRoomId(requestedRoom || savedRoom || defaultRoomCode());
+if (roomInput) roomInput.value = initialRoom;
+if (pickerRoomInput) pickerRoomInput.value = initialRoom;
+if (caregiverRoomInput) caregiverRoomInput.value = initialRoom;
 if (modeSelect && urlParams.get('mode') === 'caregiver') {
   modeSelect.value = 'caregiver';
 }
 let lineRevision = 0;
 
-function getRoomId(): string {
-  const id = sanitizeRoomId(roomInput?.value || 'casa-1');
+function syncRoomInputs(id: string): void {
   if (roomInput && roomInput.value !== id) roomInput.value = id;
+  if (pickerRoomInput && pickerRoomInput.value !== id) pickerRoomInput.value = id;
+  if (caregiverRoomInput && caregiverRoomInput.value !== id) caregiverRoomInput.value = id;
+}
+
+function getRoomId(): string {
+  const id = sanitizeRoomId(roomInput?.value || 'hogar-demo');
+  syncRoomInputs(id);
   try {
     if (typeof localStorage !== 'undefined') localStorage.setItem('brotherpet_room_id', id);
   } catch { /* Ignore storage errors. */ }
@@ -200,8 +249,9 @@ const overlay = new OverlayController(
     alarm.silence();
     alarmTracks.clear();
     const editing = overlay.isEditing();
-    editLineBtn.textContent = editing ? 'Cancelar configuración' : 'Configurar línea (2 toques)';
+    editLineBtn.textContent = editing ? 'Cancelar ajuste' : 'Ajustar límite';
     editLineBtn.setAttribute('aria-pressed', String(editing));
+    if (lineSetupGuideEl) lineSetupGuideEl.hidden = !editing;
     canvasEl.parentElement?.classList.toggle('is-editing', editing);
     updateLineHint();
     overlay.render(
@@ -255,41 +305,41 @@ function showBanner(message: string | null, isError = false): void {
 function formatCameraStatus(status: CameraStatus): string {
   switch (status) {
     case 'idle':
-      return 'Inactiva';
+      return 'Sin iniciar';
     case 'requesting':
-      return 'Solicitando permiso...';
+      return 'Preparando cámara';
     case 'active_rear':
-      return 'Activa (trasera)';
+      return 'Activa';
     case 'active_front_fallback':
-      return 'Activa (frontal)';
+      return 'Cámara frontal';
     case 'denied':
       return 'Permiso denegado';
     case 'error':
-      return 'Error';
+      return 'No disponible';
   }
 }
 
 function formatSurveillanceStatus(status: SurveillanceStatus): string {
   switch (status) {
     case 'stopped':
-      return 'Detenida';
+      return 'Vigilancia sin iniciar';
     case 'loading':
-      return 'Esperando modelo';
+      return 'Preparando detector';
     case 'active':
-      return 'Activa';
+      return 'Vigilancia activa';
     case 'stalled':
-      return 'Sin avance — no está vigilando';
+      return 'Sin avance — revisa la cámara';
     case 'paused_hidden':
-      return 'Pausada (página oculta)';
+      return 'Pausada en segundo plano';
   }
 }
 
 function formatAudioStatus(status: AudioStatus): string {
   switch (status) {
     case 'locked':
-      return 'Bloqueado (requiere gesto)';
+      return 'Activar sonido';
     case 'ready':
-      return 'Listo';
+      return 'Sonido listo';
     case 'unavailable':
       return 'No disponible';
   }
@@ -311,8 +361,9 @@ function updateStatusUI(): void {
   }
 
   statusSurveillanceEl.textContent = surveillanceStatus === 'active' && !samplingWarningEl.hidden
-    ? 'Activa · análisis lento' : formatSurveillanceStatus(surveillanceStatus);
+    ? 'Vigilancia activa · análisis lento' : formatSurveillanceStatus(surveillanceStatus);
   if (surveillanceStatus !== 'active') cameraRateEl.hidden = true;
+  if (liveBadgeEl) liveBadgeEl.hidden = surveillanceStatus !== 'active';
   statusAudioEl.textContent = formatAudioStatus(alarm.getStatus());
 
   metricLoadEl.textContent = metrics.loadTimeMs !== null ? `${metrics.loadTimeMs} ms` : '—';
@@ -337,23 +388,24 @@ function renderEvents(): void {
   if (events.length === 0) {
     const empty = document.createElement('li');
     empty.className = 'events-empty';
-    empty.textContent = caregiver
-      ? 'Sin eventos en AWS para esta sala todavía.'
-      : 'Sin eventos registrados en esta sesión.';
+    empty.textContent = 'No se han detectado salidas en esta sesión.';
     eventsListEl.appendChild(empty);
     return;
   }
 
   for (const ev of events) {
     const li = document.createElement('li');
-    li.className = 'event-item';
+    const isReturn = ev.eventType === 'dog_return';
+    li.className = isReturn ? 'event-item' : 'event-item is-exit';
 
-    const label = ev.eventType === 'dog_return' ? 'RETORNO' : 'SALIDA';
     const top = document.createElement('strong');
-    top.textContent = `[${label}] ${ev.timestamp} · ${ev.trackId} (${(ev.confidence * 100).toFixed(0)}%)`;
+    top.textContent = isReturn ? 'Se ha detectado el regreso de tu perro.' : 'Tu perro ha cruzado el límite.';
 
+    const timeText = Number.isNaN(Date.parse(ev.timestamp))
+      ? ev.timestamp
+      : new Date(ev.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     const idCode = document.createElement('code');
-    idCode.textContent = `crossingId: ${ev.crossingId}`;
+    idCode.textContent = `${timeText} · ${(ev.confidence * 100).toFixed(0)}%`;
 
     li.append(top, idCode);
     eventsListEl.appendChild(li);
@@ -687,6 +739,23 @@ async function reloadDetectorFromSelectors(): Promise<void> {
 backendSelect.addEventListener('change', () => { void reloadDetectorFromSelectors(); });
 modelSelect?.addEventListener('change', () => { void reloadDetectorFromSelectors(); });
 
+type AppView = 'landing' | 'picker' | 'workspace';
+
+function showAppView(view: AppView): void {
+  if (landingView) landingView.hidden = view !== 'landing';
+  if (pickerView) pickerView.hidden = view !== 'picker';
+  if (workspaceView) workspaceView.hidden = view !== 'workspace';
+  if (document.body?.dataset) {
+    document.body.dataset.theme = view === 'workspace' ? 'dark' : 'light';
+  }
+  if (view === 'workspace') {
+    applyAppMode();
+  }
+  if (typeof window.scrollTo === 'function') {
+    window.scrollTo(0, 0);
+  }
+}
+
 function applyAppMode(): void {
   const caregiver = isCaregiverMode();
   if (caregiver && isRunning) {
@@ -700,21 +769,28 @@ function applyAppMode(): void {
   toggleBtn.hidden = caregiver;
   if (caregiverPanelEl) caregiverPanelEl.hidden = !caregiver;
   if (copyCaregiverBtn) copyCaregiverBtn.hidden = caregiver;
+  if (openSettingsBtn) openSettingsBtn.hidden = caregiver;
+  if (workspaceTitleEl) workspaceTitleEl.textContent = caregiver ? 'Modo Cuidador' : 'Modo Cámara';
+  if (workspaceSubtitleEl) {
+    workspaceSubtitleEl.textContent = caregiver
+      ? 'Escucha de alertas en primer plano'
+      : 'Procesamiento local en este teléfono';
+  }
   if (eventsTitleEl) {
-    eventsTitleEl.textContent = caregiver ? 'Historial en AWS (DynamoDB)' : 'Eventos de salida (Local + AWS)';
+    eventsTitleEl.textContent = 'Alertas recientes';
   }
 
   if (typeof document.querySelector === 'function') {
-    for (const selector of ['.stage-section', '.controls-bar', '.metrics-bar', '.status-grid']) {
+    for (const selector of ['.stage-section', '.controls-bar', '.status-strip', '.privacy-footer-note']) {
       const el = document.querySelector(selector) as HTMLElement | null;
       if (el) el.hidden = caregiver;
     }
   }
 
   if (caregiver) {
-    crossingStatusEl.textContent = `Modo Cuidador · Sala: ${getRoomId()}. Toca "Activar escucha de alertas".`;
+    crossingStatusEl.textContent = 'Modo Cuidador activo.';
   } else if (!isRunning) {
-    crossingStatusEl.textContent = 'Esperando iniciar vigilancia.';
+    crossingStatusEl.textContent = 'Prepara el límite y pulsa Iniciar vigilancia.';
   }
   renderEvents();
 }
@@ -726,13 +802,50 @@ function updateCaregiverButtonUI(): void {
 }
 
 modeSelect?.addEventListener('change', applyAppMode);
-roomInput?.addEventListener('change', () => {
-  const room = getRoomId();
+function handleRoomChange(raw: string): void {
+  const room = sanitizeRoomId(raw);
+  syncRoomInputs(room);
+  getRoomId();
   if (caregiverListening) {
     caregiverPoller.start(room);
   } else {
-    updateCloudBadge(`AWS: listo · Sala ${room}`);
+    updateCloudBadge('Conectado');
   }
+}
+
+roomInput?.addEventListener('change', () => handleRoomChange(roomInput.value));
+pickerRoomInput?.addEventListener('change', () => handleRoomChange(pickerRoomInput.value));
+caregiverRoomInput?.addEventListener('change', () => handleRoomChange(caregiverRoomInput.value));
+
+if (typeof document.querySelectorAll === 'function') {
+  for (const btn of document.querySelectorAll('.js-open-start')) {
+    btn.addEventListener('click', () => showAppView('picker'));
+  }
+}
+pickerBackBtn?.addEventListener('click', () => showAppView('landing'));
+pickCameraBtn?.addEventListener('click', () => {
+  if (modeSelect) modeSelect.value = 'camera';
+  showAppView('workspace');
+});
+pickCaregiverBtn?.addEventListener('click', () => {
+  if (modeSelect) modeSelect.value = 'caregiver';
+  showAppView('workspace');
+});
+workspaceBackBtn?.addEventListener('click', () => {
+  if (isRunning) stopSurveillance();
+  if (caregiverListening) {
+    caregiverPoller.stop();
+    caregiverListening = false;
+    updateCaregiverButtonUI();
+  }
+  showAppView('picker');
+});
+finishLineBtn?.addEventListener('click', () => overlay.cancelLineSetup());
+openSettingsBtn?.addEventListener('click', () => {
+  if (typeof settingsModal?.showModal === 'function') settingsModal.showModal();
+});
+closeSettingsBtn?.addEventListener('click', () => {
+  if (typeof settingsModal?.close === 'function') settingsModal.close();
 });
 
 copyCaregiverBtn?.addEventListener('click', async () => {
@@ -825,8 +938,14 @@ window.addEventListener('beforeunload', () => {
 });
 
 // Initial paint
+initInteractiveDemo();
 updateLineHint();
 overlay.render([], [], 0, 0);
 updateStatusUI();
-applyAppMode();
-updateCloudBadge(`AWS: listo · Sala ${getRoomId()}`);
+const startView: AppView = urlParams.get('mode') === 'caregiver' || requestedBackend
+  ? 'workspace'
+  : urlParams.get('start') === '1'
+    ? 'picker'
+    : 'landing';
+showAppView(startView);
+updateCloudBadge('Conectado');

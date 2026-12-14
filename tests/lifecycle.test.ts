@@ -109,7 +109,7 @@ it('starts inference after returning during loading and continues for multiple f
   listeners.get('visibilitychange')!();
   model.finishLoading!();
   await vi.waitFor(() => expect(frames.size).toBeGreaterThan(0));
-  expect(elements.get('status-surveillance')!.textContent).toBe('Activa');
+  expect(elements.get('status-surveillance')!.textContent).toBe('Vigilancia activa');
   for (let i = 0; i < 6; i++) {
     const tick = frames.values().next().value!;
     frames.clear();
