@@ -11,7 +11,7 @@ export interface CentroidTrackerOptions {
   continueMinScore?: number;
 }
 
-const DEFAULT_MAX_DISTANCE = 0.22;
+const DEFAULT_MAX_DISTANCE = 0.24;
 const DEFAULT_MAX_MISSED_FRAMES = 4;
 const DEFAULT_MIN_SCORE = 0.35;
 const DEFAULT_CONTINUE_MIN_SCORE = 0.20;

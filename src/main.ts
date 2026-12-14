@@ -479,20 +479,29 @@ async function loopTick(): Promise<void> {
       if (alarmTracks.size === 0) alarm.silence();
     }
     const visibleTracks = tracks.filter((track) => track.missedFrames === 0);
-    crossingStatusEl.textContent = overlay.isEditing() ? 'Configurando línea: las alertas de cruce están pausadas.' : visibleTracks.length === 0
-      ? 'No veo un perro. Mantén visible su recorrido por ambos lados de la línea.'
-      : visibleTracks.map((track) => {
-        const state = crossingDetector.getTrackState(track.id);
-        if (state.side === 'exterior') {
-          return `${track.id}: EXTERIOR. Esperando que vuelva al INTERIOR.`;
-        }
-        if (state.side === 'interior') {
-          return state.suppressionRemainingMs > 0
-            ? `${track.id}: INTERIOR. Otra alerta disponible en ${Math.ceil(state.suppressionRemainingMs / 1000)} s.`
-            : `${track.id}: INTERIOR. Listo para detectar otra salida.`;
-        }
-        return `${track.id}: cerca de la línea; esperando confirmar el lado.`;
-      }).join(' ');
+    const ignoredReason = crossingDetector.getLastIgnoredReason();
+    crossingStatusEl.textContent = overlay.isEditing()
+      ? 'Configurando línea: las alertas de cruce están pausadas.'
+      : ignoredReason === 'outside_segment'
+        ? 'Cruce detectado fuera del segmento A–B: alarga la línea roja para cubrir todo el paso.'
+        : ignoredReason === 'suppressed'
+          ? 'Cruce dentro del tiempo de supresión: esperando retorno o fin de pausa.'
+          : visibleTracks.length === 0
+            ? 'No veo un perro. Mantén visible su recorrido por ambos lados de la línea.'
+            : visibleTracks.map((track) => {
+              const state = crossingDetector.getTrackState(track.id);
+              if (state.side === 'exterior') {
+                return track.framesSeen <= 2 && !alarmTracks.has(track.id)
+                  ? `${track.id}: apareció en EXTERIOR (sin paso previo por INTERIOR). Revisa la flecha EXTERIOR.`
+                  : `${track.id}: EXTERIOR. Esperando que vuelva al INTERIOR.`;
+              }
+              if (state.side === 'interior') {
+                return state.suppressionRemainingMs > 0
+                  ? `${track.id}: INTERIOR. Otra alerta disponible en ${Math.ceil(state.suppressionRemainingMs / 1000)} s.`
+                  : `${track.id}: INTERIOR. Listo para detectar otra salida.`;
+              }
+              return `${track.id}: cerca de la línea; esperando confirmar el lado.`;
+            }).join(' ');
 
     if (exitEvents.length > 0) {
       setAnalysisStage('Registrando salida y reproduciendo alarma');

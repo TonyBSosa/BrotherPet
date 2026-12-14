@@ -20,6 +20,7 @@ interface TrackCrossingState {
 
 const DEFAULT_HYSTERESIS_BAND = 0.025;
 const DEFAULT_SUPPRESSION_WINDOW_MS = 5000;
+const SEGMENT_ENDPOINT_MARGIN = 0.03;
 const EPSILON = 1e-9;
 
 function defaultUuidV4(): string {
@@ -72,6 +73,25 @@ export function classifyPointSide(
 }
 
 /**
+ * Extends segment `[a, b]` slightly at both endpoints by `margin` normalized units
+ * so centroids brushing the edge of a doorway line still register.
+ */
+function extendSegment(a: Point, b: Point, margin: number): [Point, Point] {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy);
+  if (len < EPSILON || margin <= 0) {
+    return [a, b];
+  }
+  const ux = (dx / len) * margin;
+  const uy = (dy / len) * margin;
+  return [
+    { x: a.x - ux, y: a.y - uy },
+    { x: b.x + ux, y: b.y + uy }
+  ];
+}
+
+/**
  * Checks whether segment `p1 -> p2` intersects segment `a -> b`.
  * Uses orientation/cross-product tests with a small epsilon for boundary cases.
  */
@@ -114,9 +134,14 @@ export class CrossingDetector {
   private readonly trackStates = new Map<string, TrackCrossingState>();
   private readonly suppressedUntil = new Map<string, number>();
   private confirmedEntries: string[] = [];
+  private lastIgnoredReason: 'outside_segment' | 'suppressed' | null = null;
 
   public getConfirmedEntries(): readonly string[] {
     return this.confirmedEntries;
+  }
+
+  public getLastIgnoredReason(): 'outside_segment' | 'suppressed' | null {
+    return this.lastIgnoredReason;
   }
 
   constructor(options: CrossingDetectorOptions = {}) {
@@ -145,6 +170,7 @@ export class CrossingDetector {
 
   public reset(): void {
     this.confirmedEntries = [];
+    this.lastIgnoredReason = null;
     this.trackStates.clear();
     this.suppressedUntil.clear();
   }
@@ -161,6 +187,7 @@ export class CrossingDetector {
     nowMs: number = Date.now()
   ): ExitEvent[] {
     this.confirmedEntries = [];
+    this.lastIgnoredReason = null;
     const activeIds = new Set(activeTracks.map((t) => t.id));
 
     // Prune lost tracks without inferring any crossing
@@ -220,9 +247,10 @@ export class CrossingDetector {
       }
 
       if (prevState.committedSide === 'interior' && side === 'exterior') {
+        const [extA, extB] = extendSegment(line.a, line.b, SEGMENT_ENDPOINT_MARGIN);
         const crossedSegment =
           prevState.committedPoint !== null &&
-          segmentsIntersect(prevState.committedPoint, track.centroid, line.a, line.b);
+          segmentsIntersect(prevState.committedPoint, track.centroid, extA, extB);
 
         prevState.committedSide = 'exterior';
         prevState.committedPoint = { ...track.centroid };
@@ -238,7 +266,11 @@ export class CrossingDetector {
               crossingId: this.createId(),
               confidence: Number(track.score.toFixed(4))
             });
+          } else {
+            this.lastIgnoredReason = 'suppressed';
           }
+        } else {
+          this.lastIgnoredReason = 'outside_segment';
         }
         continue;
       }
