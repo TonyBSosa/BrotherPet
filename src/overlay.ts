@@ -1,5 +1,17 @@
 import type { Detection, LineConfiguration, Point, Track } from './types';
 
+export const directions = ['left', 'right', 'up', 'down'] as const;
+export type Direction = typeof directions[number];
+
+export function centeredLine(direction: Direction): LineConfiguration {
+  const vertical = direction === 'left' || direction === 'right';
+  return {
+    a: vertical ? { x: 0.5, y: 0.05 } : { x: 0.05, y: 0.5 },
+    b: vertical ? { x: 0.5, y: 0.95 } : { x: 0.95, y: 0.5 },
+    exteriorSide: direction === 'left' || direction === 'down' ? 'positive' : 'negative'
+  };
+}
+
 export class OverlayController {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
@@ -34,6 +46,19 @@ export class OverlayController {
 
   public isEditing(): boolean { return this.editing; }
 
+  public setDirection(direction: Direction): void {
+    this.line = centeredLine(direction);
+    this.cancelLineSetup();
+  }
+
+  public getDirection(): Direction | null {
+    const { a, b, exteriorSide } = this.line;
+    const sign = exteriorSide === 'positive' ? 1 : -1;
+    if (a.x === b.x) return (b.y - a.y) * sign > 0 ? 'left' : 'right';
+    if (a.y === b.y) return (b.x - a.x) * sign > 0 ? 'down' : 'up';
+    return null;
+  }
+
   public beginLineSetup(): void {
     this.editing = true;
     this.pendingA = null;
@@ -49,7 +74,11 @@ export class OverlayController {
   }
 
   public getSetupHint(): string {
-    if (!this.editing) return 'Línea guardada. Usa Configurar línea para cambiarla.';
+    if (!this.editing) {
+      const direction = this.getDirection();
+      const labels = { left: 'la izquierda ←', right: 'la derecha →', up: 'arriba ↑', down: 'abajo ↓' };
+      return direction ? 'Línea guardada. Salida hacia ' + labels[direction] : 'Línea guardada. Comprueba la flecha EXTERIOR.';
+    }
     return this.pendingA ? 'Ahora toca el punto B, al otro extremo de la salida.' : 'Toca el punto A, en un extremo de la salida.';
   }
 
@@ -225,15 +254,17 @@ export class OverlayController {
       this.ctx.font = 'bold 12px system-ui, sans-serif';
       this.ctx.textAlign = 'center';
       this.ctx.textBaseline = 'middle';
-      const extLabelX = mx + nx * (arrowLen + 18);
-      const extLabelY = my + ny * (arrowLen + 18);
+      // Project half the label onto the arrow so text never covers its tip.
+      const clearance = 38 * Math.abs(nx) + 10 * Math.abs(ny) + 8;
+      const extLabelX = mx + nx * (arrowLen + clearance);
+      const extLabelY = my + ny * (arrowLen + clearance);
       this.ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
       this.ctx.fillRect(extLabelX - 38, extLabelY - 10, 76, 20);
       this.ctx.fillStyle = '#fb923c';
       this.ctx.fillText('EXTERIOR', extLabelX, extLabelY);
 
-      const intLabelX = mx - nx * 24;
-      const intLabelY = my - ny * 24;
+      const intLabelX = mx - nx * clearance;
+      const intLabelY = my - ny * clearance;
       this.ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
       this.ctx.fillRect(intLabelX - 36, intLabelY - 10, 72, 20);
       this.ctx.fillStyle = '#cbd5e1';

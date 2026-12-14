@@ -13,7 +13,9 @@ Prototipo web para reutilizar un teléfono como cámara fija, detectar un perro 
 
 ## Estado
 
-Primer flujo local implementado: cámara, COCO-SSD en Web Worker con WASM, línea por dos toques, cruce con histéresis, retorno confirmado que silencia/rearma, alarma y eventos en memoria. Verificación: TypeScript, 19 pruebas y build aprobados; pruebas de navegador con modelo real/cámara sintética y flujo móvil con detecciones controladas. Frontend en AWS Amplify Gen 3, preview, us-east-2. Validación física de 0.1.6 y avisos remotos pendientes. Ver [QA y límites de rendimiento](docs/QA-0.1.6.md).
+La versión 0.1.7 ejecuta COCO-SSD en el teléfono con un Web Worker y WASM. Permite elegir el sentido de salida o dibujar una línea. Guarda eventos en memoria y activa una alarma local. Dos observaciones interiores consecutivas tras el retorno del mismo perro seguido permiten silenciar la alarma y volver a avisar. El sitio está alojado en AWS Amplify Gen 3, entorno preview, us-east-2. Siguen pendientes la validación física de esta versión y los avisos remotos. Ver [pruebas y límites](docs/QA-0.1.7.md).
+
+Para un recorrido de derecha a izquierda en la imagen, pulsa **← Izquierda**. Aparecerá una línea vertical centrada con el exterior a la izquierda. Deja espacio visible a ambos lados. Comprueba que el detector indique WASM y que la velocidad avance sin aviso de análisis lento.
 
 **Demo de prueba:** https://preview-fg6i--brotherpet.amplify.app
 

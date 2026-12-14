@@ -10,7 +10,7 @@
       <header class="app-header">
         <div>
           <h1>brotherPet</h1>
-          <p class="subtitle">Detección local de cruce de salida · Prueba 0.1.6</p>
+          <p class="subtitle">Detección local de cruce de salida · Prueba 0.1.7</p>
         </div>
         <button id="toggle-btn" type="button" class="btn btn-primary">Iniciar vigilancia</button>
       </header>
@@ -41,12 +41,19 @@
         <div class="video-stage">
           <video id="camera-video" playsinline muted></video>
           <canvas id="overlay-canvas"></canvas>
+          <span id="camera-rate" hidden></span>
         </div>
-        <p id="line-help" class="hint">Línea guardada. Usa Configurar línea para cambiarla.</p>
+        <div class="quick-line" role="group" aria-label="Dirección de salida en pantalla">
+          <strong>¿Hacia dónde sale el perro en pantalla?</strong>
+          <button type="button" class="btn btn-secondary" id="exit-left">← Izquierda</button>
+          <button type="button" class="btn btn-secondary" id="exit-right">Derecha →</button>
+          <button type="button" class="btn btn-secondary" id="exit-up">↑ Arriba</button>
+          <button type="button" class="btn btn-secondary" id="exit-down">↓ Abajo</button>
+        </div>
+        <p id="line-help" class="hint" role="status">Salida hacia abajo ↓</p>
         <p class="hint">
-          Pulsa <strong>Configurar línea</strong> y toca primero A y después B. No necesitas arrastrar.
-          Se evalúa el cruce del <strong>punto amarillo central</strong> del perro por el segmento A–B hacia EXTERIOR.
-          Coloca la línea donde la cámara pueda verlo antes y después de cruzar.
+          Elige una dirección para centrar la línea. Para ajustarla, pulsa <strong>Configurar línea</strong> y toca los dos extremos.
+          El punto amarillo debe cruzar la línea roja hacia EXTERIOR.
         </p>
       </section>
 
@@ -67,7 +74,6 @@
           <select id="backend-select">
             <option value="wasm" selected>Fluido (WASM)</option>
             <option value="webgl">GPU (WebGL)</option>
-            <option value="cpu">CPU (diagnóstico lento)</option>
           </select>
         </label>
       </section>

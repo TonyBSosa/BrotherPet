@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CrossingDetector } from '../src/crossing';
 import { CentroidTracker } from '../src/tracker';
+import { centeredLine, directions } from '../src/overlay';
 import type { Detection, LineConfiguration } from '../src/types';
 
 const FRAME_W = 1000;
@@ -27,6 +28,19 @@ function dogAt(cxNorm: number, cyNorm: number, score = 0.9): Detection[] {
 }
 
 describe('Lógica pura de tracking y cruce de línea', () => {
+  it.each(directions)('registra dos salidas hacia %s y un retorno sin alarma', direction => {
+    const line = centeredLine(direction);
+    const tracker = new CentroidTracker();
+    const crossing = new CrossingDetector();
+    const results = [-1, -1, 1, -1, -1, 1].map((side, i) => {
+      const dx = direction === 'left' ? -1 : direction === 'right' ? 1 : 0;
+      const dy = direction === 'up' ? -1 : direction === 'down' ? 1 : 0;
+      const detections = dogAt(.5 + dx * side * .09, .5 + dy * side * .09);
+      const events = crossing.evaluate(tracker.update(detections, FRAME_W, FRAME_H), line, i * 120);
+      return [events.length, crossing.getConfirmedEntries().length];
+    });
+    expect(results).toEqual([[0,0],[0,0],[1,0],[0,0],[0,1],[1,0]]);
+  });
   it('confirma retorno con dos detecciones interiores y permite otra salida sin esperar cinco segundos', () => {
     const tracker = new CentroidTracker();
     const crossing = new CrossingDetector();

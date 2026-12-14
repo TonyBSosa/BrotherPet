@@ -244,6 +244,34 @@ input:focus-visible {
   outline-offset: -2px;
 }
 
+#camera-rate {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 4px 8px;
+  background: rgb(11 17 32 / 90%);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  border-radius: 5px;
+  pointer-events: none;
+}
+
+#camera-rate.slow { color: #fde68a; }
+
+.quick-line {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.quick-line strong { grid-column: 1 / -1; }
+.quick-line .btn { padding-inline: 0.3rem; }
+.quick-line [aria-pressed="true"] {
+  color: var(--bg);
+  background: var(--exterior);
+}
+
 /* Mantener proporción exacta 1:1 entre video y canvas */
 #camera-video {
   width: 100%;

@@ -4,7 +4,7 @@ import { CameraModule } from './camera';
 import { CrossingDetector } from './crossing';
 import { DogDetector, type InferenceBackend } from './detector';
 import { EventLog } from './eventLog';
-import { OverlayController } from './overlay';
+import { directions, OverlayController } from './overlay';
 import { CentroidTracker } from './tracker';
 import type {
   AudioStatus,
@@ -34,6 +34,7 @@ const metricInferenceEl = document.getElementById('metric-inference') as HTMLEle
 const metricRateEl = document.getElementById('metric-rate') as HTMLElement;
 const metricFramesEl = document.getElementById('metric-frames') as HTMLElement;
 const samplingWarningEl = document.getElementById('sampling-warning') as HTMLElement;
+const cameraRateEl = document.getElementById('camera-rate') as HTMLElement;
 const analysisStepEl = document.getElementById('analysis-step') as HTMLElement;
 
 const videoEl = document.getElementById('camera-video') as HTMLVideoElement;
@@ -63,12 +64,10 @@ let stageStartedAt = performance.now();
 let lastAnalysisProgressAt = performance.now();
 let healthTimer: ReturnType<typeof setInterval> | null = null;
 
-// A reload is required to change backend after a stalled GPU promise; do not
-// start CPU work concurrently with an unresolved WebGL inference.
+// Old diagnostic links must not silently select the slow JS engine.
 const requestedBackend = new URLSearchParams(window.location.search).get('backend');
-if (requestedBackend === 'cpu' || requestedBackend === 'webgl' || requestedBackend === 'wasm') {
-  backendSelect.value = requestedBackend;
-}
+backendSelect.value = requestedBackend === 'webgl' ? 'webgl' : 'wasm';
+let lineRevision = 0;
 
 function setAnalysisStage(stage: string): void {
   analysisStage = stage;
@@ -110,6 +109,7 @@ const overlay = new OverlayController(
     exteriorSide: 'positive'
   },
   () => {
+    lineRevision++;
     resetTrackingState();
     alarm.silence();
     alarmTracks.clear();
@@ -117,7 +117,7 @@ const overlay = new OverlayController(
     editLineBtn.textContent = editing ? 'Cancelar configuración' : 'Configurar línea (2 toques)';
     editLineBtn.setAttribute('aria-pressed', String(editing));
     canvasEl.parentElement?.classList.toggle('is-editing', editing);
-    lineHelpEl.textContent = overlay.getSetupHint();
+    updateLineHint();
     overlay.render(
       tracker.getTracks(),
       lastDetections,
@@ -127,15 +127,31 @@ const overlay = new OverlayController(
   }
 );
 
+function updateLineHint(): void {
+  lineHelpEl.textContent = overlay.getSetupHint();
+  const selected = overlay.isEditing() ? null : overlay.getDirection();
+  for (const direction of directions) {
+    document.getElementById('exit-' + direction)!.setAttribute('aria-pressed', String(direction === selected));
+  }
+}
+
+for (const direction of directions) {
+  document.getElementById('exit-' + direction)!.addEventListener('click', () => overlay.setDirection(direction));
+}
+
 function resetTrackingState(): void {
   alarmTracks.clear();
   tracker.reset();
   crossingDetector.reset();
+  crossingStatusEl.textContent = 'Esperando ver un perro en el INTERIOR para detectar su salida.';
+}
+
+function resetRate(): void {
   previousAnalysisAt = null;
   analysisIntervalMs = null;
   metricRateEl.textContent = '—';
   samplingWarningEl.hidden = true;
-  crossingStatusEl.textContent = 'Esperando ver un perro en el INTERIOR para detectar su salida.';
+  cameraRateEl.hidden = true;
 }
 
 function showBanner(message: string | null, isError = false): void {
@@ -208,7 +224,9 @@ function updateStatusUI(): void {
     statusDetectorEl.textContent = 'Error';
   }
 
-  statusSurveillanceEl.textContent = formatSurveillanceStatus(surveillanceStatus);
+  statusSurveillanceEl.textContent = surveillanceStatus === 'active' && !samplingWarningEl.hidden
+    ? 'Activa · análisis lento' : formatSurveillanceStatus(surveillanceStatus);
+  if (surveillanceStatus !== 'active') cameraRateEl.hidden = true;
   statusAudioEl.textContent = formatAudioStatus(alarm.getStatus());
 
   metricLoadEl.textContent = metrics.loadTimeMs !== null ? `${metrics.loadTimeMs} ms` : '—';
@@ -297,6 +315,7 @@ async function initializeSurveillance(session: number): Promise<void> {
   isRunning = true;
   surveillanceStatus = document.visibilityState === 'hidden' ? 'paused_hidden' : 'loading';
   processedFrames = 0;
+  resetRate();
   metricFramesEl.textContent = '0';
   resetTrackingState();
   lastDetections = [];
@@ -330,6 +349,7 @@ async function initializeSurveillance(session: number): Promise<void> {
 
 function stopSurveillance(): void {
   stopHealthTimer();
+  resetRate();
   setAnalysisStage('Detenido');
   sessionVersion++;
   isRunning = false;
@@ -383,6 +403,7 @@ async function loopTick(): Promise<void> {
 
   if (detector.isReady() && !detector.isInferring()) {
     const session = sessionVersion;
+    const capturedRevision = lineRevision;
     let detections: Detection[];
     try {
       setAnalysisStage('Analizando imagen con el modelo');
@@ -397,7 +418,6 @@ async function loopTick(): Promise<void> {
     if (session !== sessionVersion || !isRunning || surveillanceStatus !== 'active') {
       return;
     }
-    lastDetections = detections;
     lastAnalysisProgressAt = performance.now();
     processedFrames++;
     metricFramesEl.textContent = String(processedFrames);
@@ -408,8 +428,19 @@ async function loopTick(): Promise<void> {
       metricRateEl.textContent = (1000 / Math.max(1, analysisIntervalMs)).toFixed(1);
       // Diagnostic threshold only; a higher rate is not a guarantee of reliable detection.
       samplingWarningEl.hidden = analysisIntervalMs <= 250;
+      cameraRateEl.hidden = false;
+      cameraRateEl.classList.toggle('slow', !samplingWarningEl.hidden);
+      const engine = detector.getMetrics().backend?.toUpperCase() ?? '';
+      cameraRateEl.textContent = engine + ' · ' + metricRateEl.textContent + ' img/s' +
+        (samplingWarningEl.hidden ? '' : ' · Análisis lento');
     }
     previousAnalysisAt = analysisAt;
+    if (capturedRevision !== lineRevision) {
+      // Never seed the new line with an image captured before the user's tap.
+      scheduleLoop();
+      return;
+    }
+    lastDetections = detections;
 
     setAnalysisStage('Evaluando seguimiento y cruce');
     const tracks = tracker.update(detections, videoEl.videoWidth, videoEl.videoHeight);
@@ -544,6 +575,7 @@ document.addEventListener('visibilitychange', () => {
       return;
     }
     surveillanceStatus = 'active';
+    resetRate();
     resetTrackingState();
     lastDetections = [];
     updateStatusUI();
@@ -559,6 +591,7 @@ window.addEventListener('beforeunload', () => {
 });
 
 // Initial paint
+updateLineHint();
 overlay.render([], [], 0, 0);
 updateStatusUI();
 renderEvents();

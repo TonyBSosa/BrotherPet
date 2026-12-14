@@ -7,6 +7,7 @@ async (page) => {
   mobile.on('pageerror', error => errors.push(error.message));
   await mobile.addInitScript(() => {
     window.__qaY = 0.35;
+    window.__qaX = 0.5;
     window.__qaStops = 0;
     window.__qaStarts = 0;
     const create = AudioContext.prototype.createOscillator;
@@ -36,10 +37,10 @@ async (page) => {
       async load() { this.ready = true; }
       isReady() { return this.ready; }
       isInferring() { return false; }
-      getMetrics() { return { status: this.ready ? 'ready' : 'idle', backend:'cpu', loadTimeMs:1, lastInferenceMs:100 }; }
+      getMetrics() { return { status: this.ready ? 'ready' : 'idle', backend:'simulado', loadTimeMs:1, lastInferenceMs:100 }; }
       async detect(frame) {
         await new Promise(resolve => setTimeout(resolve, 100));
-        return [{bbox:[frame.videoWidth * .5 - 40, frame.videoHeight * window.__qaY - 40, 80,80],class:'dog',score:.9}];
+        return [{bbox:[frame.videoWidth * window.__qaX - 40, frame.videoHeight * window.__qaY - 40, 80,80],class:'dog',score:.9}];
       }
       dispose() {}
     }`
@@ -75,6 +76,20 @@ async (page) => {
     await setY(0.35);
     await setY(0.55);
     assert(await mobile.locator('#events-count').textContent() === '3', 'Third exit must register');
+    await mobile.tap('#exit-left');
+    assert((await mobile.textContent('#line-help')).includes('izquierda'), 'Left must be exterior');
+    const setX = async x => {
+      const count = await mobile.locator('#metric-frames').textContent();
+      await mobile.evaluate(x => { window.__qaX = x; }, x);
+      await mobile.waitForFunction(before => Number(document.getElementById('metric-frames').textContent) >= Number(before) + 4, count);
+    };
+    await setX(.62);
+    await setX(.38);
+    assert(await mobile.textContent('#events-count') === '4', 'Right-to-left crossing should alert');
+    await setX(.62);
+    assert(await mobile.textContent('#events-count') === '4', 'Return should not add an exit');
+    await setX(.38);
+    assert(await mobile.textContent('#events-count') === '5', 'Second right-to-left crossing should alert');
     const result = await mobile.evaluate(() => ({
       exits: document.getElementById('events-count').textContent,
       frames: document.getElementById('metric-frames').textContent,

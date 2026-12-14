@@ -6,7 +6,11 @@ export default defineConfig({
   },
   server: {
     host: true,
-    port: 5173
+    port: 5173,
+    fs: {
+      // Keep Vite's built-in exclusions and block local diagnostics and clips.
+      deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/recordings/**', '**/output/**']
+    }
   },
   build: {
     target: 'es2022'

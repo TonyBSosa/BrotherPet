@@ -26,8 +26,10 @@ vi.mock('../src/alarm', () => ({ AlarmModule: class {
   silence() {}
   dispose() {}
 } }));
-vi.mock('../src/overlay', () => ({ OverlayController: class {
+vi.mock('../src/overlay', () => ({ directions: ['left','right','up','down'], OverlayController: class {
   render = model.render;
+  getSetupHint() { return ''; }
+  getDirection() { return 'down'; }
   syncCanvasSize() {}
   isEditing() { return false; }
   getLine() { return { a: { x: 0, y: 0.5 }, b: { x: 1, y: 0.5 }, exteriorSide: 'positive' }; }
@@ -46,11 +48,12 @@ class ElementStub {
   addEventListener(name: string, listener: () => void) { this.listeners.set(name, listener); }
   appendChild() {}
   append() {}
+  setAttribute() {}
 }
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.resetModules(); });
 
-async function setup() {
+async function setup(search = '') {
   model.ready = false;
   model.finishLoading = null;
   model.detect.mockClear();
@@ -71,7 +74,7 @@ async function setup() {
   let nextFrame = 0;
   vi.stubGlobal('document', doc);
   let checkHealth = () => {};
-  vi.stubGlobal('window', { addEventListener: vi.fn(), location: { search: '' } });
+  vi.stubGlobal('window', { addEventListener: vi.fn(), location: { search } });
   vi.stubGlobal('setInterval', (callback: () => void) => { checkHealth = callback; return 1; });
   vi.stubGlobal('clearInterval', vi.fn());
   vi.stubGlobal('requestAnimationFrame', (callback: () => Promise<void>) => { frames.set(++nextFrame, callback); return nextFrame; });
@@ -81,6 +84,22 @@ async function setup() {
   await vi.waitFor(() => expect(model.finishLoading).not.toBeNull());
   return { doc, listeners, frames, elements, checkHealth: () => checkHealth() };
 }
+
+it('replaces legacy CPU links and flags slow analysis on the camera', async () => {
+  const { elements, frames } = await setup('?backend=cpu');
+  expect(elements.get('backend-select')!.value).toBe('wasm');
+  model.finishLoading!();
+  await vi.waitFor(() => expect(frames.size).toBeGreaterThan(0));
+  const clock = vi.spyOn(performance, 'now');
+  for (const time of [5000, 9577]) {
+    clock.mockReturnValue(time);
+    const tick = frames.values().next().value!;
+    frames.clear();
+    await tick();
+  }
+  expect(elements.get('camera-rate')!.textContent).toContain('0.2 img/s');
+  expect(elements.get('status-surveillance')!.textContent).toContain('análisis lento');
+});
 
 it('starts inference after returning during loading and continues for multiple frames', async () => {
   const { doc, listeners, frames, elements } = await setup();
