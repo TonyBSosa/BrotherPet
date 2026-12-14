@@ -10,10 +10,28 @@
       <header class="app-header">
         <div>
           <h1>brotherPet</h1>
-          <p class="subtitle">Detección local de cruce de salida · Prueba 0.2.0</p>
+          <p class="subtitle">Detección local + aviso en AWS · Prueba 0.3.0</p>
         </div>
         <button id="toggle-btn" type="button" class="btn btn-primary">Iniciar vigilancia</button>
       </header>
+
+      <section class="cloud-bar" aria-label="Modo y sala compartida">
+        <label class="control-field" for="mode-select">
+          <span>Modo del teléfono</span>
+          <select id="mode-select">
+            <option value="camera" selected>Cámara (vigilar puerta)</option>
+            <option value="caregiver">Cuidador (recibir alertas)</option>
+          </select>
+        </label>
+
+        <label class="control-field" for="room-input">
+          <span>Sala compartida</span>
+          <input id="room-input" type="text" maxlength="40" value="casa-1" placeholder="casa-1" />
+        </label>
+
+        <button id="copy-caregiver-btn" type="button" class="btn btn-secondary">Copiar enlace Cuidador</button>
+        <span id="cloud-status" class="cloud-pill">AWS: listo</span>
+      </section>
 
       <section class="status-grid" aria-label="Estados del sistema">
         <div class="status-card">
@@ -36,6 +54,18 @@
 
       <p id="banner-alert" class="banner" role="status" hidden></p>
       <p id="crossing-status">Esperando iniciar vigilancia.</p>
+
+      <section id="caregiver-panel" class="caregiver-panel" aria-label="Panel del cuidador" hidden>
+        <div class="caregiver-actions">
+          <button id="caregiver-toggle-btn" type="button" class="btn btn-primary">Activar escucha de alertas</button>
+          <button id="caregiver-test-alarm-btn" type="button" class="btn btn-secondary">Probar alarma</button>
+          <button id="caregiver-silence-btn" type="button" class="btn btn-secondary">Silenciar alarma</button>
+        </div>
+        <p id="caregiver-status" class="hint">Listo para escuchar eventos de AWS DynamoDB.</p>
+        <p class="hint">
+          Mantén esta pestaña abierta en primer plano. Si bloqueas la pantalla o cambias de app, el navegador pausa el audio y las consultas a AWS.
+        </p>
+      </section>
 
       <section class="stage-section" aria-label="Vista de cámara y línea de cruce">
         <div class="video-stage">
@@ -104,9 +134,9 @@
       </section>
       <p id="sampling-warning" class="hint" hidden>El análisis va lento: puede perder salidas rápidas. Mejora la iluminación y amplía el recorrido visible antes y después de la línea.</p>
 
-      <section class="events-section" aria-label="Registro de eventos en memoria">
+      <section class="events-section" aria-label="Registro de eventos">
         <div class="events-header">
-          <h2>Eventos de salida (RAM)</h2>
+          <h2 id="events-title">Eventos de salida (Local + AWS)</h2>
           <span id="events-count" class="badge">0</span>
         </div>
         <ul id="events-list" class="events-list">

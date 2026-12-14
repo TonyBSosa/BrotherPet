@@ -58,6 +58,52 @@ body {
   min-width: 0;
 }
 
+.cloud-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.65rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  padding: 0.7rem 0.85rem;
+}
+
+.cloud-pill {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 36px;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid var(--info);
+  color: #e0f2fe;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.cloud-pill.is-offline {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: var(--warn);
+  color: #fde68a;
+}
+
+.caregiver-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.caregiver-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
 h1,
 h2 {
   margin: 0;

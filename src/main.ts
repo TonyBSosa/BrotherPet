@@ -1,6 +1,7 @@
 import './styles.css';
 import { AlarmModule } from './alarm';
 import { CameraModule } from './camera';
+import { CaregiverPoller, CloudEventPublisher, sanitizeRoomId, type CloudEvent } from './cloudSync';
 import { CrossingDetector } from './crossing';
 import { DogDetector, type InferenceBackend, type ModelBase } from './detector';
 import { EventLog } from './eventLog';
@@ -24,6 +25,16 @@ const suppressionInput = document.getElementById('suppression-input') as HTMLInp
 const backendSelect = document.getElementById('backend-select') as HTMLSelectElement;
 const modelSelect = document.getElementById('model-select') as HTMLSelectElement | null;
 const roiSelect = document.getElementById('roi-select') as HTMLSelectElement | null;
+const modeSelect = document.getElementById('mode-select') as HTMLSelectElement | null;
+const roomInput = document.getElementById('room-input') as HTMLInputElement | null;
+const copyCaregiverBtn = document.getElementById('copy-caregiver-btn') as HTMLButtonElement | null;
+const cloudStatusEl = document.getElementById('cloud-status') as HTMLElement | null;
+const caregiverPanelEl = document.getElementById('caregiver-panel') as HTMLElement | null;
+const caregiverToggleBtn = document.getElementById('caregiver-toggle-btn') as HTMLButtonElement | null;
+const caregiverTestAlarmBtn = document.getElementById('caregiver-test-alarm-btn') as HTMLButtonElement | null;
+const caregiverSilenceBtn = document.getElementById('caregiver-silence-btn') as HTMLButtonElement | null;
+const caregiverStatusEl = document.getElementById('caregiver-status') as HTMLElement | null;
+const eventsTitleEl = document.getElementById('events-title') as HTMLElement | null;
 
 const statusCameraEl = document.getElementById('status-camera') as HTMLElement;
 const statusDetectorEl = document.getElementById('status-detector') as HTMLElement;
@@ -52,6 +63,44 @@ const alarm = new AlarmModule();
 const eventLog = new EventLog();
 const alarmTracks = new Set<string>();
 
+function updateCloudBadge(text: string, offline = false): void {
+  if (!cloudStatusEl) return;
+  cloudStatusEl.textContent = text;
+  cloudStatusEl.classList?.toggle('is-offline', offline);
+}
+
+const cloudPublisher = new CloudEventPublisher({
+  onStatusChange: (status) => {
+    updateCloudBadge(`AWS: ${status.message}`, status.state === 'offline_queued' || status.state === 'error');
+  }
+});
+
+let caregiverListening = false;
+let caregiverEvents: CloudEvent[] = [];
+
+const caregiverPoller = new CaregiverPoller({
+  onEvents: (events) => {
+    caregiverEvents = events;
+    renderEvents();
+  },
+  onNewExit: (ev) => {
+    showBanner(`¡Alerta! ${ev.trackId} salió en la sala ${ev.roomId} (${(ev.confidence * 100).toFixed(0)}%).`, true);
+    void alarm.playAlarm().then((played) => {
+      if (!played) {
+        showBanner('¡Alerta recibida de AWS, pero el audio está bloqueado! Toca "Probar alarma".', true);
+      }
+    });
+  },
+  onNewReturn: (ev) => {
+    alarm.silence();
+    showBanner(`Retorno confirmado en sala ${ev.roomId} (${ev.trackId}). Alarma silenciada.`);
+  },
+  onStatus: (ok, message) => {
+    updateCloudBadge(message, !ok);
+    if (caregiverStatusEl) caregiverStatusEl.textContent = message;
+  }
+});
+
 let isRunning = false;
 let isStarting = false;
 let sessionVersion = 0;
@@ -67,13 +116,35 @@ let lastAnalysisProgressAt = performance.now();
 let healthTimer: ReturnType<typeof setInterval> | null = null;
 
 // Old diagnostic links must not silently select the slow JS engine.
-const requestedBackend = new URLSearchParams(window.location.search).get('backend');
+const urlParams = new URLSearchParams(window.location.search);
+const requestedBackend = urlParams.get('backend');
 backendSelect.value = requestedBackend === 'webgl'
   ? 'webgl'
   : requestedBackend === 'wasm' || requestedBackend === 'cpu'
     ? 'wasm'
     : 'auto';
+const requestedRoom = urlParams.get('room');
+if (roomInput) {
+  const savedRoom = typeof localStorage !== 'undefined' ? localStorage.getItem('brotherpet_room_id') : null;
+  roomInput.value = sanitizeRoomId(requestedRoom || savedRoom || 'casa-1');
+}
+if (modeSelect && urlParams.get('mode') === 'caregiver') {
+  modeSelect.value = 'caregiver';
+}
 let lineRevision = 0;
+
+function getRoomId(): string {
+  const id = sanitizeRoomId(roomInput?.value || 'casa-1');
+  if (roomInput && roomInput.value !== id) roomInput.value = id;
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem('brotherpet_room_id', id);
+  } catch { /* Ignore storage errors. */ }
+  return id;
+}
+
+function isCaregiverMode(): boolean {
+  return modeSelect?.value === 'caregiver';
+}
 
 function getSelectedBackend(): InferenceBackend {
   const val = backendSelect.value;
@@ -256,14 +327,19 @@ function updateStatusUI(): void {
 }
 
 function renderEvents(): void {
-  const events = eventLog.getEvents();
+  const caregiver = isCaregiverMode();
+  const events: Array<{ timestamp: string; trackId: string; confidence: number; crossingId: string; eventType: string }> =
+    caregiver ? caregiverEvents : [...eventLog.getEvents()];
+
   eventsCountEl.textContent = String(events.length);
   eventsListEl.innerHTML = '';
 
   if (events.length === 0) {
     const empty = document.createElement('li');
     empty.className = 'events-empty';
-    empty.textContent = 'Sin eventos registrados en esta sesión.';
+    empty.textContent = caregiver
+      ? 'Sin eventos en AWS para esta sala todavía.'
+      : 'Sin eventos registrados en esta sesión.';
     eventsListEl.appendChild(empty);
     return;
   }
@@ -272,8 +348,9 @@ function renderEvents(): void {
     const li = document.createElement('li');
     li.className = 'event-item';
 
+    const label = ev.eventType === 'dog_return' ? 'RETORNO' : 'SALIDA';
     const top = document.createElement('strong');
-    top.textContent = `${ev.timestamp} · ${ev.trackId} (${(ev.confidence * 100).toFixed(0)}%)`;
+    top.textContent = `[${label}] ${ev.timestamp} · ${ev.trackId} (${(ev.confidence * 100).toFixed(0)}%)`;
 
     const idCode = document.createElement('code');
     idCode.textContent = `crossingId: ${ev.crossingId}`;
@@ -464,6 +541,7 @@ async function loopTick(): Promise<void> {
     const exitEvents = overlay.isEditing() ? [] : crossingDetector.evaluate(tracks, overlay.getLine(), Date.now());
     const confirmedEntries = crossingDetector.getConfirmedEntries();
     if (confirmedEntries.length > 0) {
+      const hadAlarm = alarmTracks.size > 0;
       const activeIds = new Set(tracks.map((track) => track.id));
       for (const trackId of confirmedEntries) {
         alarmTracks.delete(trackId);
@@ -479,6 +557,16 @@ async function loopTick(): Promise<void> {
         }
       }
       if (alarmTracks.size === 0) alarm.silence();
+      if (hadAlarm && alarmTracks.size === 0) {
+        void cloudPublisher.sendEvent({
+          roomId: getRoomId(),
+          eventType: 'dog_return',
+          trackId: confirmedEntries[0],
+          crossingId: `ret-${Date.now()}`,
+          timestamp: new Date().toISOString(),
+          confidence: 1
+        });
+      }
     }
     const visibleTracks = tracks.filter((track) => track.missedFrames === 0);
     const ignoredReason = crossingDetector.getLastIgnoredReason();
@@ -507,9 +595,18 @@ async function loopTick(): Promise<void> {
 
     if (exitEvents.length > 0) {
       setAnalysisStage('Registrando salida y reproduciendo alarma');
+      const roomId = getRoomId();
       for (const ev of exitEvents) {
         alarmTracks.add(ev.trackId);
         eventLog.record(ev);
+        void cloudPublisher.sendEvent({
+          roomId,
+          eventType: 'dog_exit',
+          trackId: ev.trackId,
+          crossingId: ev.crossingId,
+          timestamp: ev.timestamp,
+          confidence: ev.confidence
+        });
       }
       renderEvents();
       const played = await alarm.playAlarm();
@@ -590,6 +687,98 @@ async function reloadDetectorFromSelectors(): Promise<void> {
 backendSelect.addEventListener('change', () => { void reloadDetectorFromSelectors(); });
 modelSelect?.addEventListener('change', () => { void reloadDetectorFromSelectors(); });
 
+function applyAppMode(): void {
+  const caregiver = isCaregiverMode();
+  if (caregiver && isRunning) {
+    stopSurveillance();
+  }
+  if (!caregiver && caregiverListening) {
+    caregiverPoller.stop();
+    caregiverListening = false;
+  }
+
+  toggleBtn.hidden = caregiver;
+  if (caregiverPanelEl) caregiverPanelEl.hidden = !caregiver;
+  if (copyCaregiverBtn) copyCaregiverBtn.hidden = caregiver;
+  if (eventsTitleEl) {
+    eventsTitleEl.textContent = caregiver ? 'Historial en AWS (DynamoDB)' : 'Eventos de salida (Local + AWS)';
+  }
+
+  if (typeof document.querySelector === 'function') {
+    for (const selector of ['.stage-section', '.controls-bar', '.metrics-bar', '.status-grid']) {
+      const el = document.querySelector(selector) as HTMLElement | null;
+      if (el) el.hidden = caregiver;
+    }
+  }
+
+  if (caregiver) {
+    crossingStatusEl.textContent = `Modo Cuidador · Sala: ${getRoomId()}. Toca "Activar escucha de alertas".`;
+  } else if (!isRunning) {
+    crossingStatusEl.textContent = 'Esperando iniciar vigilancia.';
+  }
+  renderEvents();
+}
+
+function updateCaregiverButtonUI(): void {
+  if (!caregiverToggleBtn) return;
+  caregiverToggleBtn.textContent = caregiverListening ? 'Detener escucha de alertas' : 'Activar escucha de alertas';
+  caregiverToggleBtn.classList?.toggle('is-active', caregiverListening);
+}
+
+modeSelect?.addEventListener('change', applyAppMode);
+roomInput?.addEventListener('change', () => {
+  const room = getRoomId();
+  if (caregiverListening) {
+    caregiverPoller.start(room);
+  } else {
+    updateCloudBadge(`AWS: listo · Sala ${room}`);
+  }
+});
+
+copyCaregiverBtn?.addEventListener('click', async () => {
+  const room = getRoomId();
+  const shareUrl = `${window.location.origin}${window.location.pathname}?mode=caregiver&room=${encodeURIComponent(room)}`;
+  try {
+    await navigator.clipboard.writeText(shareUrl);
+    showBanner(`Enlace de Cuidador copiado para la sala "${room}". Ábrelo en el segundo teléfono.`);
+  } catch {
+    showBanner(`Abre en el segundo teléfono: ${shareUrl}`);
+  }
+});
+
+caregiverToggleBtn?.addEventListener('click', async () => {
+  if (caregiverListening) {
+    caregiverPoller.stop();
+    alarm.silence();
+    caregiverListening = false;
+    updateCaregiverButtonUI();
+    if (caregiverStatusEl) caregiverStatusEl.textContent = 'Escucha detenida.';
+    return;
+  }
+  await alarm.unlock();
+  updateStatusUI();
+  caregiverListening = true;
+  updateCaregiverButtonUI();
+  caregiverPoller.start(getRoomId());
+});
+
+caregiverTestAlarmBtn?.addEventListener('click', async () => {
+  const status = await alarm.unlock();
+  updateStatusUI();
+  if (status === 'ready') {
+    await alarm.playAlarm();
+    showBanner(null);
+  } else {
+    showBanner('El audio no está disponible en este navegador.', true);
+  }
+});
+
+caregiverSilenceBtn?.addEventListener('click', () => alarm.silence());
+
+window.addEventListener('online', () => {
+  void cloudPublisher.flush();
+});
+
 document.addEventListener('visibilitychange', () => {
   if (!isRunning) return;
 
@@ -629,6 +818,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 window.addEventListener('beforeunload', () => {
+  caregiverPoller.stop();
   stopSurveillance();
   detector.dispose();
   void alarm.dispose();
@@ -638,4 +828,5 @@ window.addEventListener('beforeunload', () => {
 updateLineHint();
 overlay.render([], [], 0, 0);
 updateStatusUI();
-renderEvents();
+applyAppMode();
+updateCloudBadge(`AWS: listo · Sala ${getRoomId()}`);
