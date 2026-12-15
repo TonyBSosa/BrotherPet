@@ -109,11 +109,13 @@ it('starts inference after returning during loading and continues for multiple f
   listeners.get('visibilitychange')!();
   model.finishLoading!();
   await vi.waitFor(() => expect(frames.size).toBeGreaterThan(0));
-  expect(elements.get('status-surveillance')!.textContent).toBe('Vigilancia activa');
+  expect(elements.get('camera-loading')!.hidden).toBe(false);
+  expect(elements.get('status-surveillance')!.textContent).toBe('Preparando vigilancia…');
   for (let i = 0; i < 6; i++) {
     const tick = frames.values().next().value!;
     frames.clear();
     await tick();
+    expect(elements.get('camera-loading')!.hidden).toBe(true);
     expect(frames.size).toBeGreaterThan(0);
   }
   expect(model.detect).toHaveBeenCalledTimes(6);

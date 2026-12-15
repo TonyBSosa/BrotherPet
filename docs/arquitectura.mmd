@@ -24,12 +24,12 @@ flowchart TD
     end
 
     subgraph RECEPTOR["📲 Teléfono Cuidador (Samsung A56)"]
-        POLL["Modo Cuidador\nPolling GET /events cada 2 s"]
+        POLL["Modo Cuidador\nPolling POST /events cada 2 s"]
         CALARM["Alarma remota + Historial\nSilencio al confirmar retorno"]
         POLL --> CALARM
     end
 
     QUEUE -->|POST /events JSON mínimo| APIGW
-    DYNAMO -->|GET /events| POLL
+    DYNAMO -->|POST /events| POLL
     AMPLIFY -->|sirve la app| DISPOSITIVO
     AMPLIFY -->|sirve la app| RECEPTOR

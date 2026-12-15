@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CaregiverPoller, CloudEventPublisher, sanitizeRoomId, type CloudEvent } from '../src/cloudSync';
+import { CaregiverPoller, CloudEventPublisher, cameraToken, type CloudEvent } from '../src/cloudSync';
 
 function makeEvent(overrides: Partial<CloudEvent> = {}): CloudEvent {
   return {
@@ -41,9 +41,15 @@ describe('CloudEventPublisher', () => {
     expect(statuses.at(-1)).toBe('synced');
   });
 
-  it('sanitizes room ids safely', () => {
-    expect(sanitizeRoomId('  Casa Principal! ')).toBe('casaprincipal');
-    expect(sanitizeRoomId('x')).toBe('casa-1');
+  it('publishes using a stable camera key and keeps credentials out of URLs', async () => {
+    const token = cameraToken();
+    expect(token).toMatch(/^cam_[a-f0-9]{64}$/);
+    const fetchFn = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => new Response('{}'));
+    const publisher = new CloudEventPublisher({ apiUrl: 'https://example.test', fetchFn });
+    await publisher.sendEvent(makeEvent());
+    const [url, init] = fetchFn.mock.calls[0];
+    expect(url).toBe('https://example.test/events');
+    expect(JSON.parse(String(init?.body))).toMatchObject({ action: 'publish', token });
   });
 });
 

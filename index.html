@@ -372,11 +372,8 @@
         </div>
 
         <div class="picker-link-box">
-          <label for="picker-room-input">
-            <strong>Código para vincular dispositivos</strong>
-            <span>Usa el mismo código en el teléfono cámara y en el del cuidador.</span>
-          </label>
-          <input id="picker-room-input" type="text" maxlength="40" value="casa-1" placeholder="Ej. hogar-482" />
+          <div><strong>Vinculación privada</strong>
+            <p>Inicia la vigilancia en la cámara. En el segundo teléfono, elige Modo Cuidador e introduce el código de ocho dígitos.</p></div>
         </div>
       </div>
     </div>
@@ -416,28 +413,40 @@
 
       <!-- Panel Modo Cuidador -->
       <section id="caregiver-panel" class="caregiver-panel" aria-label="Panel del cuidador" hidden>
+        <form id="pair-form" class="pair-card">
+          <h2>Vincular cámara</h2>
+          <p>Inicia la vigilancia en el otro teléfono. Escribe el código que aparece debajo de la cámara.</p>
+          <label for="pair-code">Código de un solo uso</label>
+          <input id="pair-code" type="text" inputmode="numeric" autocomplete="off" required maxlength="9" placeholder="0000 0000">
+          <button class="btn btn-primary btn-lg" id="pair-submit">Vincular y escuchar alertas</button>
+          <p id="pair-info" role="status">El código dura 5 minutos. Mantén ambos teléfonos en primer plano.</p>
+        </form>
+        <div id="paired-panel" hidden>
+        <label class="control-field">Duración de la alarma en este teléfono
+          <select id="reader-duration">
+            <option value="3">3 segundos</option>
+            <option value="5" selected>5 segundos</option>
+            <option value="return">Hasta que regrese</option>
+          </select>
+        </label>
         <div class="caregiver-hero-card">
           <span class="caregiver-kicker">Último estado conocido</span>
-          <h2 id="caregiver-last-headline">No se han detectado salidas.</h2>
+          <h2 id="caregiver-last-headline">Comprobando cámara…</h2>
           <p id="caregiver-status" class="hint">Activa la escucha para recibir avisos del dispositivo cámara.</p>
         </div>
 
         <div class="caregiver-actions">
-          <button id="caregiver-toggle-btn" type="button" class="btn btn-primary btn-lg">Activar escucha de alertas</button>
+          <button id="caregiver-toggle-btn" type="button" class="btn btn-primary btn-lg">Desconectar</button>
           <button id="caregiver-test-alarm-btn" type="button" class="btn btn-secondary">Probar sonido</button>
           <button id="caregiver-silence-btn" type="button" class="btn btn-secondary">Silenciar alarma</button>
         </div>
 
-        <div class="caregiver-link-row">
-          <label class="control-field" for="caregiver-room-input">
-            <span>Vincular dispositivos (código compartido)</span>
-            <input id="caregiver-room-input" type="text" maxlength="40" value="casa-1" placeholder="Ej. hogar-482" />
-          </label>
-        </div>
+
 
         <p class="hint caregiver-notice">
           Mantén esta página abierta y en primer plano para escuchar alertas. Si bloqueas la pantalla o cambias de aplicación, el navegador pausa el sonido y las actualizaciones.
         </p>
+        </div>
       </section>
 
       <!-- Vista principal de cámara -->
@@ -447,6 +456,10 @@
           <canvas id="overlay-canvas"></canvas>
           <span id="live-badge" class="live-badge" hidden><span class="live-dot" aria-hidden="true"></span> EN VIVO</span>
           <span id="camera-rate" hidden></span>
+          <div id="camera-loading" role="status" hidden>
+            <strong id="loading-step">Abriendo la cámara…</strong>
+            <span>Mantén esta pantalla abierta hasta que aparezca la línea.</span>
+          </div>
         </div>
 
         <!-- Configuración guiada del límite (solo visible al editar) -->
@@ -470,12 +483,19 @@
       <section class="controls-bar" aria-label="Controles principales">
         <button id="toggle-btn" type="button" class="btn btn-primary btn-lg">Iniciar vigilancia</button>
         <button id="edit-line-btn" type="button" class="btn btn-secondary" aria-pressed="false">Ajustar límite</button>
-        <button id="copy-caregiver-btn" type="button" class="btn btn-secondary">Compartir acceso con cuidador</button>
+
         <button id="test-alarm-btn" type="button" class="btn btn-secondary">Activar sonido</button>
         <button id="silence-alarm-btn" type="button" class="btn btn-secondary">Silenciar alarma</button>
       </section>
 
       <!-- Eventos recientes -->
+      <section class="pair-card" id="camera-pair" hidden>
+        <h2 id="camera-pair-title">Vincular un cuidador</h2>
+        <output id="camera-pin"></output>
+        <p id="camera-pair-info" role="status"></p>
+        <button class="btn btn-primary" id="copy-caregiver-btn" type="button">Copiar código</button>
+        <button class="btn btn-secondary" id="new-code" type="button">Generar otro código</button>
+      </section>
       <section class="events-section" aria-label="Alertas recientes">
         <div class="events-header">
           <h2 id="events-title">Alertas recientes</h2>
@@ -491,6 +511,7 @@
       </p>
 
       <!-- Ajustes avanzados y diagnóstico (oculto en modal secundario) -->
+
       <dialog id="settings-modal" class="settings-modal" aria-labelledby="settings-title">
         <div class="settings-card">
           <div class="settings-head">
@@ -499,50 +520,70 @@
           </div>
 
           <div class="settings-grid">
-            <label class="control-field" for="mode-select">
-              <span>Modo del dispositivo</span>
-              <select id="mode-select">
-                <option value="camera" selected>Modo Cámara</option>
-                <option value="caregiver">Modo Cuidador</option>
+            <div class="control-field">
+            <div class="field-help">
+              <span id="alarm-duration-title">Duración de la alarma</span>
+              <button type="button" aria-label="Ayuda sobre Duración de la alarma" aria-describedby="tip-1">?</button>
+              <p id="tip-1" role="tooltip" hidden>Elige cuánto suena este teléfono desde la próxima salida. Si detecta el regreso, se silencia antes. También puedes silenciarlo manualmente.</p>
+            </div>
+              <select id="alarm-duration" aria-labelledby="alarm-duration-title">
+                <option value="3">3 segundos</option>
+                <option value="5" selected>5 segundos</option>
+                <option value="return">Hasta que regrese</option>
               </select>
-            </label>
+            </div>
+            <div class="control-field">
+            <div class="field-help">
+              <span id="suppression-input-title">Pausa entre alertas (s)</span>
+              <button type="button" aria-label="Ayuda sobre Pausa entre alertas (s)" aria-describedby="tip-2">?</button>
+              <p id="tip-2" role="tooltip" hidden>Segundos durante los que se evitan avisos repetidos del mismo perro. El regreso confirmado cancela la pausa. Con 0 la desactivas.</p>
+            </div>
+              <input id="suppression-input" aria-labelledby="suppression-input-title" type="number" min="0" max="60" step="1" value="5" />
+            </div>
 
-            <label class="control-field" for="room-input">
-              <span>Código de vínculo</span>
-              <input id="room-input" type="text" maxlength="40" value="casa-1" />
-            </label>
-
-            <label class="control-field" for="suppression-input">
-              <span>Pausa entre alertas (s)</span>
-              <input id="suppression-input" type="number" min="0" max="60" step="1" value="5" />
-            </label>
-
-            <label class="control-field" for="backend-select">
-              <span>Motor de inferencia</span>
-              <select id="backend-select">
+            <div class="control-field">
+            <div class="field-help">
+              <span id="backend-select-title">Motor de inferencia</span>
+              <button type="button" aria-label="Ayuda sobre Motor de inferencia" aria-describedby="tip-3">?</button>
+              <p id="tip-3" role="tooltip" hidden>Elige dónde se analiza la imagen. Automático intenta usar el procesador gráfico (GPU). Si va lento o se bloquea, prueba WASM, que usa el procesador principal.</p>
+            </div>
+              <select id="backend-select" aria-labelledby="backend-select-title">
                 <option value="auto" selected>Automático (GPU → WASM)</option>
                 <option value="wasm">WASM (CPU rápida)</option>
                 <option value="webgl">GPU (WebGL)</option>
               </select>
-            </label>
+            </div>
 
-            <label class="control-field" for="model-select">
-              <span>Precisión del detector</span>
-              <select id="model-select">
+            <div class="control-field">
+            <div class="field-help">
+              <span id="model-select-title">Precisión del detector</span>
+              <button type="button" aria-label="Ayuda sobre Precisión del detector" aria-describedby="tip-4">?</button>
+              <p id="tip-4" role="tooltip" hidden>Preciso favorece el reconocimiento del perro. Rápido usa un modelo más ligero si el teléfono tarda en analizar las imágenes.</p>
+            </div>
+              <select id="model-select" aria-labelledby="model-select-title">
                 <option value="mobilenet_v2" selected>Preciso (MobileNet V2)</option>
                 <option value="lite_mobilenet_v2">Rápido (Lite V2)</option>
               </select>
-            </label>
+            </div>
 
-            <label class="control-field" for="roi-select">
-              <span>Área de análisis</span>
-              <select id="roi-select">
+            <div class="control-field">
+            <div class="field-help">
+              <span id="roi-select-title">Área de análisis</span>
+              <button type="button" aria-label="Ayuda sobre Área de análisis" aria-describedby="tip-5">?</button>
+              <p id="tip-5" role="tooltip" hidden>Cerca de la línea analiza solo la zona de cruce. Elige Imagen completa para seguir al perro también cuando se aleja del límite.</p>
+            </div>
+              <select id="roi-select" aria-labelledby="roi-select-title">
                 <option value="line" selected>Cerca de la línea (ROI)</option>
                 <option value="full">Imagen completa</option>
               </select>
-            </label>
+            </div>
           </div>
 
+          <div class="field-help">
+              <span>Diagnóstico técnico</span>
+              <button type="button" aria-label="Ayuda sobre Diagnóstico técnico" aria-describedby="tip-6">?</button>
+              <p id="tip-6" role="tooltip" hidden>Detector muestra si la IA está lista. Carga indica cuánto tardó en iniciar y Latencia cuánto tardó en analizar una imagen. Frecuencia mide imágenes por segundo, Cuadros cuenta las analizadas y Etapa indica qué está haciendo la cámara.</p>
+            </div>
           <section class="metrics-bar" aria-label="Diagnóstico técnico">
             <div>Detector: <strong id="status-detector">Inactivo</strong></div>
             <div>Carga: <strong id="metric-load">—</strong></div>
@@ -553,6 +594,11 @@
           </section>
           <p id="sampling-warning" class="hint" hidden>El análisis va lento en este dispositivo; mejora la iluminación o cambia a modo Rápido.</p>
 
+          <div class="field-help">
+              <span>¿Cuándo usar el modo fluido?</span>
+              <button type="button" aria-label="Ayuda sobre ¿Cuándo usar el modo fluido?" aria-describedby="tip-7">?</button>
+              <p id="tip-7" role="tooltip" hidden>Si el análisis se congela, reinicia con WASM. Se cerrará la vigilancia actual y tendrás que volver a vincular al cuidador.</p>
+            </div>
           <div class="settings-footer">
             <a href="?backend=wasm" class="btn btn-secondary">Reiniciar en modo fluido</a>
             <a href="/tecnologia.html" class="btn btn-secondary">Sobre la tecnología</a>

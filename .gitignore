@@ -14,8 +14,8 @@ Thumbs.db
 recordings/
 deployment-artifacts/
 .playwright-cli/
-output/playwright/
-output/antigravity-preview/
+# Generated previews, edited media, model caches and local tools.
+output/
 # Local AWS access notes, not part of the public deliverable.
 docs/AMPLIFY-PERMISOS.json
 docs/DESPLIEGUE-PRUEBA.md

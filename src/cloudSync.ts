@@ -1,5 +1,4 @@
 export const DEFAULT_API_URL = 'https://afhhy69bbh.execute-api.us-east-2.amazonaws.com';
-const QUEUE_STORAGE_KEY = 'brotherpet_offline_queue_v1';
 const MAX_QUEUE_SIZE = 50;
 
 export type CloudEventType = 'dog_exit' | 'dog_return';
@@ -19,14 +18,30 @@ export interface SyncStatus {
   message: string;
 }
 
-export function sanitizeRoomId(raw: string): string {
-  const cleaned = raw.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
-  return cleaned.length >= 2 ? cleaned : 'casa-1';
-}
-
 export function getConfiguredApiUrl(): string {
   const envUrl = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_URL;
   return (envUrl && envUrl.trim()) ? envUrl.trim().replace(/\/+$/, '') : DEFAULT_API_URL;
+}
+
+let cameraKey = '';
+export function cameraToken(): string {
+  if (!cameraKey) {
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    cameraKey = 'cam_' + Array.from(bytes, b => b.toString(16).padStart(2,'0')).join('');
+  }
+  return cameraKey;
+}
+
+export function resetCameraKey() { cameraKey = ''; }
+
+export async function sessionRequest(action: 'beat'|'renew'|'pair'|'end'|'leave', token: string) {
+  const res = await fetch(getConfiguredApiUrl() + '/events', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action, token }), keepalive: action === 'end' || action === 'leave',
+    signal: AbortSignal.timeout(9000)
+  });
+  if (!res.ok) throw new Error(String(res.status));
+  return await res.json() as { access?: string; code?: string; remaining: number; paired: boolean };
 }
 
 export class CloudEventPublisher {
@@ -44,11 +59,9 @@ export class CloudEventPublisher {
     this.apiUrl = (options.apiUrl ?? getConfiguredApiUrl()).replace(/\/+$/, '');
     this.fetchFn = options.fetchFn ?? ((input, init) => fetch(input, init));
     this.onStatusChange = options.onStatusChange ?? (() => {});
-    this.queue = this.loadQueue();
-    if (this.queue.length > 0) {
-      this.emitStatus('offline_queued', `Pendientes sin enviar: ${this.queue.length}`);
-    }
   }
+
+  public reset() { this.queue = []; }
 
   public getPendingCount(): number {
     return this.queue.length;
@@ -59,7 +72,7 @@ export class CloudEventPublisher {
     if (this.queue.length > MAX_QUEUE_SIZE) {
       this.queue.splice(0, this.queue.length - MAX_QUEUE_SIZE);
     }
-    this.saveQueue();
+
     return this.flush();
   }
 
@@ -75,13 +88,13 @@ export class CloudEventPublisher {
         const res = await this.fetchFn(`${this.apiUrl}/events`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(next)
+          body: JSON.stringify({ ...next, action: 'publish', token: cameraToken() })
         });
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
-        this.queue.shift();
-        this.saveQueue();
+        if (this.queue[0] === next) this.queue.shift();
+
       }
       this.emitStatus('synced', 'Sincronizado con AWS');
       return true;
@@ -98,27 +111,6 @@ export class CloudEventPublisher {
     this.onStatusChange({ state, pendingCount: this.queue.length, message });
   }
 
-  private loadQueue(): CloudEvent[] {
-    try {
-      if (typeof localStorage === 'undefined') return [];
-      const raw = localStorage.getItem(QUEUE_STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed.slice(0, MAX_QUEUE_SIZE) : [];
-    } catch {
-      return [];
-    }
-  }
-
-  private saveQueue(): void {
-    try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(this.queue));
-      }
-    } catch {
-      // Ignore storage quota or private-browsing errors.
-    }
-  }
 }
 
 export interface CaregiverPollerCallbacks {
@@ -133,7 +125,7 @@ export class CaregiverPoller {
   private readonly fetchFn: typeof fetch;
   private readonly callbacks: CaregiverPollerCallbacks;
   private timer: ReturnType<typeof setInterval> | null = null;
-  private roomId = 'casa-1';
+  private roomId = '';
   private startedAtMs = 0;
   private readonly seenIds = new Set<string>();
   private seededInitial = false;
@@ -151,7 +143,7 @@ export class CaregiverPoller {
 
   public start(roomId: string, intervalMs = 2000): void {
     this.stop();
-    this.roomId = sanitizeRoomId(roomId);
+    this.roomId = roomId;
     this.startedAtMs = Date.now();
     this.seenIds.clear();
     this.seededInitial = false;
@@ -162,6 +154,7 @@ export class CaregiverPoller {
   }
 
   public stop(): void {
+    this.roomId = '';
     if (this.timer !== null) {
       clearInterval(this.timer);
       this.timer = null;
@@ -172,13 +165,24 @@ export class CaregiverPoller {
   public async pollOnce(): Promise<void> {
     if (this.polling) return;
     this.polling = true;
+    const token = this.roomId;
     try {
-      const url = `${this.apiUrl}/events?roomId=${encodeURIComponent(this.roomId)}&limit=30`;
-      const res = await this.fetchFn(url, { method: 'GET' });
+      const res = await this.fetchFn(this.apiUrl + '/events', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'read', token }), signal: AbortSignal.timeout(6000)
+      });
+      if (token !== this.roomId) return;
+      if (res.status === 403) {
+        this.stop();
+        this.callbacks.onEvents([]);
+        this.callbacks.onStatus(false, 'revoked');
+        return;
+      }
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
-      const data = (await res.json()) as { events?: CloudEvent[] };
+      const data = (await res.json()) as { events?: CloudEvent[]; age?: number };
+      if (token !== this.roomId) return;
       const events = Array.isArray(data.events) ? data.events : [];
 
       if (!this.seededInitial) {
@@ -206,10 +210,10 @@ export class CaregiverPoller {
       }
 
       this.callbacks.onEvents(events);
-      this.callbacks.onStatus(true, `Conectado a AWS · Sala: ${this.roomId}`);
+      this.callbacks.onStatus(true, String(data.age ?? 0));
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
-      this.callbacks.onStatus(false, `Sin conexión con AWS: ${reason}`);
+      if (token === this.roomId) this.callbacks.onStatus(false, `Sin conexión con AWS: ${reason}`);
     } finally {
       this.polling = false;
     }

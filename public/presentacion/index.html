@@ -245,7 +245,7 @@
         <span class="step-num">5</span>
         <div>
           <h3>Suena la alarma</h3>
-          <p>Una alarma audible se reproduce en el teléfono (aproximadamente 4 segundos por ciclo). El evento queda registrado con hora e identificador. No se genera una nueva alarma de salida hasta que el detector confirme que el perro volvió al interior con al menos dos detecciones en ese lado. Si el perro desaparece del encuadre sin ser visto volviendo, el sistema no registra el retorno.</p>
+          <p>Una alarma audible se reproduce en el teléfono (3 segundos, 5 segundos o hasta detectar el regreso). El evento queda registrado con hora e identificador. No se genera una nueva alarma de salida hasta que el detector confirme que el perro volvió al interior con al menos dos detecciones en ese lado. Si el perro desaparece del encuadre sin ser visto volviendo, el sistema no registra el retorno.</p>
         </div>
       </div>
     </div>
@@ -273,7 +273,7 @@
         <span class="badge">Amazon DynamoDB</span>
         <span class="badge">Modo Cuidador</span>
       </div>
-      <p style="margin-top:0.75rem">AWS Amplify Gen 3 sirve la aplicación por HTTPS. Cuando el teléfono cámara detecta una salida o retorno, envía únicamente un evento JSON ligero a <strong>API Gateway + Lambda</strong>, que lo almacena en <strong>DynamoDB</strong> (con TTL automático de 7 días). El segundo teléfono en <strong>Modo Cuidador</strong> consulta esa sala cada 2 segundos para sonar y mostrar el historial sin recibir imágenes.</p>
+      <p style="margin-top:0.75rem">AWS Amplify Gen 3 sirve la aplicación por HTTPS. Cuando el teléfono cámara detecta una salida o retorno, envía únicamente un evento JSON ligero a <strong>API Gateway + Lambda</strong>, que lo almacena en <strong>DynamoDB</strong> (con TTL automático de 7 días). El segundo teléfono en <strong>Modo Cuidador</strong> consulta las alertas con una credencial temporal cada 2 segundos para sonar y mostrar el historial sin recibir imágenes.</p>
     </div>
   </section>
 
@@ -306,7 +306,7 @@
       <li>La vigilancia se pausa si la pestaña queda en segundo plano. El teléfono debe estar en primer plano con la pantalla encendida.</li>
       <li>El detector usa posición, no identidad. Si hay dos perros similares en cuadro, puede confundir su seguimiento.</li>
       <li>Un cruce que ocurra completamente entre dos imágenes analizadas no se detecta. La frecuencia de análisis depende del hardware.</li>
-      <li>La alarma de audio requiere un gesto previo del usuario en Chromium para Android. Dura aproximadamente 4 segundos por ciclo; no es continua.</li>
+      <li>La alarma de audio requiere un gesto previo del usuario en Chromium para Android. Dura 3 segundos, 5 segundos o hasta detectar el regreso; no es continua.</li>
       <li>El retorno del perro se confirma solo cuando el detector lo ve volver al interior. Si el perro desaparece del encuadre sin ser detectado en ese lado, el sistema no registra el retorno.</li>
       <li>La integración con AWS (API Gateway, Lambda, DynamoDB) sincroniza eventos JSON entre teléfonos; si falta internet, los eventos se encolan localmente y se reenvían al reconectar.</li>
       <li>Validado en pruebas físicas con Huawei Mate 50 Pro (cámara) y Samsung A56 (cámara y cuidador) usando MobileNet V2, WebGL/WASM en Web Worker y recorte ROI.</li>

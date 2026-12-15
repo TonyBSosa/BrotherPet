@@ -10,7 +10,7 @@ Prototipo web para reutilizar un teléfono como cámara fija, detectar cuándo u
 - **Detección local sin subir video:** ejecuta COCO-SSD (`MobileNet V2` por defecto, con opción `Lite V2`) dentro de un **Web Worker** usando **WebGL2 (`OffscreenCanvas`)** o **WASM** automático, transferencia `ImageBitmap` y recorte **ROI** centrado en la línea.
 - **Línea y zona configurables:** arranca con **EXTERIOR arriba** e **INTERIOR abajo**, permite trazar manualmente cualquier línea con 2 toques (`Configurar línea`), invertir el lado exterior (`Cambiar lado exterior`) o usar los 4 atajos de dirección.
 - **Alarma y retorno:** alerta al cruzar `INTERIOR → EXTERIOR` o al permanecer 2 cuadros en la zona `EXTERIOR`, evita duplicados, reconoce el retorno con 2 detecciones en `INTERIOR`, silencia la alarma y rearma para nuevas salidas.
-- **Aviso al cuidador en AWS:** el teléfono **Cámara** envía solo eventos JSON mínimos (`dog_exit` / `dog_return`) a **Amazon API Gateway + AWS Lambda + Amazon DynamoDB** (con cola offline en `localStorage` y TTL de 7 días). El segundo teléfono en **Modo Cuidador** (`?mode=caregiver&room=casa-1`) consulta esa sala cada 2 s, muestra el historial y reproduce la alarma.
+- **Aviso al cuidador en AWS:** el teléfono **Cámara** envía señales de actividad y eventos JSON mínimos (`dog_exit` / `dog_return`) a **Amazon API Gateway + AWS Lambda + Amazon DynamoDB** (con cola offline en memoria durante la sesión y TTL de 7 días). El segundo teléfono en **Modo Cuidador** se vincula con un código de un solo uso válido por cinco minutos. Consulta el historial cada 2 s y reproduce la alarma.
 
 ## Arquitectura implementada
 
@@ -28,7 +28,7 @@ AWS (us-east-2)
                                                        │
                                                        ▼
 Teléfono Cuidador (Samsung A56)
-  └─ Modo Cuidador → GET /events?roomId=... (cada 2 s) → Alarma remota + Historial
+  └─ Modo Cuidador → POST /events (read) (cada 2 s) → Alarma remota + Historial
 ```
 
 Ver también [diagrama de arquitectura](docs/arquitectura.mmd).
@@ -62,7 +62,7 @@ La cámara funciona en `localhost`; en teléfonos físicos requiere origen HTTPS
 
 ## Validación y limitaciones
 
-- **Pruebas automatizadas:** `npm test` (35 pruebas unitarias y de integración), `npm run typecheck` y `npm run build` aprobados.
+- **Pruebas automatizadas:** `npm test` (37 pruebas unitarias y de integración), `npm run typecheck` y `npm run build` aprobados.
 - **Pruebas físicas reales:** validado en **Huawei Mate 50 Pro** (cámara) y **Samsung A56** (cámara y modo cuidador) con salida, alarma en ambos teléfonos, historial en DynamoDB y silencio al retorno.
 - **Limitaciones honestas:**
   - La vigilancia en Cámara y la escucha en Cuidador requieren que la pestaña esté abierta en primer plano con pantalla activa; si se bloquea el teléfono o pasa a segundo plano, el navegador pausa audio, cámara y consultas.

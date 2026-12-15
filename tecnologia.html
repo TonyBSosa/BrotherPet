@@ -206,7 +206,7 @@
             </div>
             <div class="node">
               <strong>5. Teléfono Cuidador</strong>
-              <span>Polling cada 2 s a <code>GET /events</code>, alarma con Web Audio API y silencio automático al confirmar retorno.</span>
+              <span>Polling cada 2 s a <code>POST /events</code>, alarma con Web Audio API y silencio automático al confirmar retorno.</span>
             </div>
           </div>
         </div>
@@ -237,8 +237,8 @@
           <h3>Servicios AWS y retención</h3>
           <ul>
             <li><strong>AWS Amplify Gen 3:</strong> hosting estático HTTPS necesario para <code>getUserMedia</code> y Web Workers.</li>
-            <li><strong>Amazon API Gateway:</strong> rutas <code>POST /events</code> y <code>GET /events</code>.</li>
-            <li><strong>AWS Lambda:</strong> validación de sala, evento y confianza en <code>aws/lambda/events.mjs</code>.</li>
+            <li><strong>Amazon API Gateway:</strong> ruta <code>POST /events</code> con credenciales en el cuerpo JSON.</li>
+            <li><strong>AWS Lambda:</strong> validación de credenciales por acción, evento y confianza en <code>aws/lambda/events.mjs</code>.</li>
             <li><strong>Amazon DynamoDB:</strong> tabla <code>brotherpet-events</code> con expiración TTL automática a 7 días.</li>
           </ul>
         </div>
@@ -247,8 +247,8 @@
           <h3>Privacidad y seguridad</h3>
           <ul>
             <li>Ningún fotograma, foto o video abandona el dispositivo.</li>
-            <li>Solo se envían eventos JSON ligeros (<code>roomId</code>, <code>eventType</code>, <code>trackId</code>, <code>crossingId</code>, <code>timestamp</code>, <code>confidence</code>).</li>
-            <li><strong>Riesgo documentado:</strong> los códigos de sala simples o predecibles permiten que un tercero consulte eventos si conoce el nombre; se genera un código aleatorio por defecto y se recomienda usar códigos no triviales.</li>
+            <li>Los eventos se envían en JSON con la credencial de cámara y datos de detección (<code>roomId</code>, <code>eventType</code>, <code>trackId</code>, <code>crossingId</code>, <code>timestamp</code>, <code>confidence</code>).</li>
+            <li><strong>Vinculación privada.</strong> La cámara genera una clave local de 256 bits. Lambda comprueba el permiso de lectura en cada consulta. El código de ocho dígitos dura cinco minutos y se consume una vez. Cada sesión admite un cuidador. La cámara envía una señal cada cinco segundos y la sesión caduca tras un minuto sin señal.</li>
           </ul>
         </div>
       </section>
@@ -258,7 +258,7 @@
         <ul>
           <li>El navegador pausa cámara, inferencia, polling y Web Audio si la pestaña pasa a segundo plano o se bloquea la pantalla (en ambos teléfonos).</li>
           <li>El seguimiento es posicional; no distingue individuos si hay varios perros similares en cuadro.</li>
-          <li>Si falla la conexión en el teléfono cámara, los eventos se encolan en <code>localStorage</code> (hasta 50) y se reenvían al reconectar.</li>
+          <li>Si falla la conexión en el teléfono cámara, los eventos se encolan en memoria (hasta 50) y se reenvían al reconectar durante la misma sesión.</li>
           <li>Repositorio y documentación completa: <a href="https://github.com/TonyBSosa/BrotherPet" target="_blank" rel="noopener noreferrer">github.com/TonyBSosa/BrotherPet</a>.</li>
         </ul>
       </section>

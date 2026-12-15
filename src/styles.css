@@ -1156,6 +1156,20 @@ button:focus-visible {
   overflow: hidden;
 }
 
+#camera-loading {
+  position:absolute; inset:0; z-index:3; display:grid; justify-items:center;
+  align-content:center; gap:7px; text-align:center; padding:8px 16px;
+  color:#fff; background:rgba(5,14,24,.82);
+}
+#camera-loading span { font-size:.88rem; color:#deebf6; max-width:34ch }
+#camera-loading::before {
+  content:''; width:26px; height:26px; border-radius:50%;
+  border:3px solid #ffffff38; border-top-color:#83ecc4;
+  animation:camera-spin .85s linear infinite;
+}
+@keyframes camera-spin { to { transform:rotate(360deg) } }
+@media (prefers-reduced-motion:reduce) { #camera-loading::before { animation:none } }
+
 .video-stage.is-editing {
   outline: 2px solid var(--info);
   outline-offset: -2px;
@@ -1402,6 +1416,19 @@ button:focus-visible {
 }
 
 /* Settings Modal */
+.pair-card {
+  max-width: 490px; margin: 16px auto; padding: 22px; text-align:center;
+  border:1px solid #354657; border-radius:20px; background:#162331; color:#f4fafb;
+}
+.pair-card p {color:#c2d0df; line-height:1.5; margin:12px auto; font-size:.95rem}
+.pair-card h2 {font-size:1.3rem; margin:0 0 10px}
+.pair-card input,.pair-card output {
+  display:block; width:100%; box-sizing:border-box; text-align:center;
+  letter-spacing:.13em; font:600 clamp(20px,6vw,30px) monospace; margin:14px auto;
+  color:#91efca; background:#0c1722; border:1px solid #486179; border-radius:12px; padding:14px 2px;
+}
+.pair-card output:empty {display:none}
+.pair-card .btn {margin:4px; max-width:100%}
 .settings-modal {
   border: 1px solid var(--border-dark);
   border-radius: 16px;
@@ -1434,6 +1461,23 @@ button:focus-visible {
   font-size: 1.05rem;
 }
 
+.field-help { display:flex; align-items:center; gap:5px; font-size:.84rem; color:#d1dae6 }
+.field-help button {
+  display:grid; place-items:center; width:32px; height:32px; flex:none;
+  padding:0; margin-inline-start:-5px; background:transparent; color:#9dc9c0; border:0;
+  border-radius:50%; cursor:help; font:600 12px/1 system-ui;
+  position:relative;
+}
+.field-help button::before {
+  content:""; position:absolute; inset:7px; border:1px solid currentColor; border-radius:50%;
+}
+.field-help button:hover, .field-help button:focus-visible { color:#83ecc4 }
+.field-help [role="tooltip"] {
+  position:fixed; z-index:100; width:min(300px, calc(100vw - 24px)); box-sizing:border-box;
+  background:#0b1523; color:#f0f6ff; font-size:.9rem; line-height:1.5;
+  margin:0; padding:12px 15px; border:1px solid #486477; border-radius:12px;
+  box-shadow:0 10px 28px #0007; max-height:45vh; overflow:auto;
+}
 .settings-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));

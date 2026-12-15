@@ -4,6 +4,7 @@ export class AlarmModule {
   private ctx: AudioContext | null = null;
   private status: AudioStatus = 'locked';
   private readonly tones = new Map<OscillatorNode, GainNode>();
+  private repeat?: ReturnType<typeof setInterval>;
 
   public getStatus(): AudioStatus {
     if (this.ctx && this.status !== 'unavailable') {
@@ -39,7 +40,7 @@ export class AlarmModule {
     return this.status;
   }
 
-  public async playAlarm(): Promise<boolean> {
+  public async playAlarm(duration: 3 | 5 | 'return' = 5): Promise<boolean> {
     if (!this.ctx) {
       await this.unlock();
     }
@@ -48,15 +49,25 @@ export class AlarmModule {
     }
 
     this.silence();
-    const now = this.ctx.currentTime;
-    // Eight alternating pulses over about four seconds. Scheduling does not block inference.
-    for (let pulse = 0; pulse < 8; pulse++) {
-      this.scheduleTone(now + pulse * 0.5, pulse % 2 === 0 ? 880 : 1174.66, 0.38);
-    }
+    let next = this.ctx.currentTime;
+    let pulse = 0;
+    const schedule = () => {
+      if (!this.ctx) return;
+      next = Math.max(next, this.ctx.currentTime);
+      const until = this.ctx.currentTime + (duration === 'return' ? 1 : duration);
+      while (next < until) {
+        this.scheduleTone(next, pulse++ % 2 === 0 ? 880 : 1174.66, 0.38);
+        next += 0.5;
+      }
+    };
+    schedule();
+    if (duration === 'return') this.repeat = setInterval(schedule, 500);
     return true;
   }
 
   public silence(): void {
+    if (this.repeat !== undefined) clearInterval(this.repeat);
+    this.repeat = undefined;
     for (const [osc, gain] of this.tones) {
       gain.disconnect();
       try {
