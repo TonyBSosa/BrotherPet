@@ -1,6 +1,8 @@
 # Guión de video — brotherPet
 
-Duración objetivo: 3–4 minutos. Máximo permitido: 5 minutos.  
+Guía actualizada para el flujo vigente. El video de entrega ya fue preparado; esta estructura sirve como referencia para futuras grabaciones. Ver [estado de entrega](ENTREGA.md).
+
+Duración objetivo de una nueva grabación: 3–4 minutos. Máximo de entrega: 5 minutos.
 Grabar en el Huawei Mate 50 Pro siempre que sea posible. Si alguna parte se graba en escritorio, decirlo en voz alta.
 
 ---
@@ -21,9 +23,9 @@ No usar frases como "nunca más perderás a tu perro" ni precisiones de detecci�
 
 1. Abrir la URL del panel en el Huawei por HTTPS.
 2. Pulsar "Iniciar vigilancia" — mostrar que el navegador pide permiso de cámara.
-3. Ver el estado del modelo: "Cargando modelo…" → "Listo (WebGL)" o "Listo (CPU)".
-4. Tocar dos puntos para trazar la línea sobre la imagen.
-5. Indicar cuál lado es el exterior.
+3. Esperar a que termine de preparar cámara y detector. Revisar el motor en los ajustes si hay problemas.
+4. Pulsar "Ajustar límite", tocar dos puntos sobre la imagen y comprobar la flecha EXTERIOR.
+5. Invertir el lado si hace falta y pulsar "Guardar límite". Para el segundo teléfono, mostrar la vinculación con el código de ocho dígitos, de un uso y cinco minutos de vigencia. No mostrar un código activo en una publicación.
 
 Narrar mientras se hace, señalando lo que muestra la pantalla.
 
@@ -37,7 +39,7 @@ Distinguir claramente en el video y en la narración si se muestra un perro real
 El perro cruza la línea de interior a exterior. Mostrar:
 - El recuadro sobre el perro.
 - El cruce de la línea.
-- La alarma sonando (dura aproximadamente 4 segundos; no es continua).
+- La alarma sonando con la duración elegida: 3 segundos, 5 segundos o hasta detectar el regreso. También puede silenciarse manualmente.
 - El evento registrado en la lista con hora.
 
 Si se usa una grabación de escritorio con detecciones controladas, decirlo en voz alta: "Esta parte se grabó con detecciones simuladas; la prueba con perro real en el Huawei está pendiente / fue confirmada el [fecha]."
@@ -56,13 +58,13 @@ No afirmar tiempos de respuesta exactos a menos que se hayan medido en este disp
 
 Mostrar el envío de eventos entre ambos teléfonos (Huawei en Modo Cámara → Samsung A56 en Modo Cuidador) y la URL HTTPS en Amplify.
 
-> "La aplicación se sirve desde AWS Amplify Gen 3 por HTTPS. Cuando ocurre una salida o un retorno, el teléfono cámara envía únicamente un evento JSON pequeño a Amazon API Gateway y AWS Lambda, que lo guarda en Amazon DynamoDB con expiración automática de 7 días. El segundo teléfono en Modo Cuidador consulta ese historial y reproduce la alarma sin recibir ninguna imagen ni video."
+> "La aplicación se sirve desde AWS Amplify Gen 3 por HTTPS. La cámara envía eventos pequeños de salida y regreso y señales de actividad a API Gateway y Lambda. DynamoDB guarda los eventos con un TTL de siete días; su eliminación posterior es asíncrona. El segundo teléfono se vincula con un código y consulta los eventos cada dos segundos, sin recibir imágenes ni video."
 
 ---
 
 ### 2:50–3:20 · Privacidad y límites (30 s)
 
-> "Ningún fotograma sale del teléfono. El modelo se descarga desde la CDN de TensorFlow y corre localmente; la descarga puede repetirse si el navegador no lo tiene en caché. No hay cuenta, no hay perfil, no hay historial en la nube."
+> "Ningún fotograma sale del teléfono. El modelo preentrenado se descarga y se ejecuta localmente; la descarga puede repetirse si el navegador no lo conserva en caché. No hace falta crear una cuenta. AWS sí guarda eventos de detección y registros temporales de acceso, pero no fotografías ni video."
 
 Mencionar un límite real:
 
@@ -86,7 +88,7 @@ Mostrar el repositorio en GitHub o la página de presentación.
 - No prometer que el sistema previene escapes o identifica perros individualmente.
 - No usar "inteligencia artificial de AWS" para referirse a COCO-SSD; es un modelo externo servido localmente.
 - No sustituir al perro por una persona y presentarlo como prueba de detección canina.
-- No decir que la alarma es continua; dura aproximadamente 4 segundos por ciclo.
+- No afirmar que todas las alarmas duran cuatro segundos: la duración es configurable y el modo hasta regreso mantiene pulsos hasta que se confirme el retorno o se silencie.
 - No afirmar que el retorno se detecta automáticamente si el perro sale del encuadre sin ser visto volviendo al interior.
 - No afirmar que cada commit genera automáticamente una URL de preview en Amplify.
 - No presentar como validado en el Huawei ningún resultado obtenido solo en escritorio.
@@ -97,11 +99,11 @@ Mostrar el repositorio en GitHub o la página de presentación.
 
 - [ ] La URL de preview o producción responde por HTTPS.
 - [ ] El modelo carga sin errores en el Huawei.
-- [ ] La alarma suena después de un toque en "Probar alarma".
+- [ ] La alarma suena al activar/probar el sonido en la cámara y al pulsar "Probar sonido" en el cuidador.
 - [ ] La línea se traza con dos toques en la pantalla.
 - [ ] Un cruce de salida con perro real genera exactamente un evento.
-- [ ] Un cruce de entrada no genera evento.
+- [ ] Una entrada no genera alarma de salida; un regreso confirmado después de una salida puede generar el evento `dog_return` para silenciar al cuidador.
 - [ ] El retorno se confirma con el perro visible en el interior (no solo por desaparición del encuadre).
 - [ ] La grabación no supera 5 minutos.
 - [ ] Si alguna escena usa detecciones simuladas, se declara explícitamente en la narración.
-- [ ] La validación completa del flujo en el Huawei con perro real está pendiente de registrar.
+- [ ] Una nueva grabación distingue las pruebas físicas ya registradas de cualquier comprobación que se esté realizando ahora; no convierte mediciones de escritorio en resultados del Huawei.

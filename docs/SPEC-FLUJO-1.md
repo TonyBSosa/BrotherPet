@@ -1,5 +1,7 @@
 # Especificación — Flujo 1: cámara → detección local → cruce de línea → alarma local
 
+> Documento histórico del primer flujo local. Sus decisiones pendientes y exclusiones de backend describen aquella etapa. Para el funcionamiento actual, incluida la detección sostenida en exterior y los avisos por AWS, consultar el [README](../README.md).
+
 Versión 0.2 · Estado: revisado para iniciar implementación; validación móvil pendiente  
 Alcance: solo este flujo. No incluye backend, avisos remotos ni segunda pantalla.
 

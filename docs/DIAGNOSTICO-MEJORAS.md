@@ -1,5 +1,7 @@
 # Diagnóstico y mejoras de detección, tracking y cruce (rama `antigravity/core-detection-improvement`)
 
+> Registro histórico de esa iteración. El envío remoto a AWS y la alerta tras dos detecciones en exterior se incorporaron posteriormente; sus limitaciones finales no describen el estado actual. Los porcentajes mostrados por el modelo son puntuaciones de confianza, no una tasa de acierto medida. Consultar el [README](../README.md) para el funcionamiento vigente.
+
 ## 1. Hallazgos del diagnóstico
 
 Al revisar el código fuente de `master` (0.1.7) y contrastarlo con los cuatro síntomas reportados en teléfonos (Huawei Mate 50 Pro y Samsung A56):

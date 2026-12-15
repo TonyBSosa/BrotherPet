@@ -190,11 +190,11 @@
           <div class="diagram-flow">
             <div class="node">
               <strong>1. Teléfono Cámara</strong>
-              <span>Captura trasera 720p, recorte ROI alrededor de la línea A–B y transferencia <code>ImageBitmap</code> al Web Worker.</span>
+              <span>Solicita la cámara trasera con resolución ideal de 720p y permite usar una alternativa. Analiza un ROI cerca de la línea A–B o la imagen completa; transfiere <code>ImageBitmap</code> al Worker con respaldo de captura por canvas.</span>
             </div>
             <div class="node">
               <strong>2. IA Local</strong>
-              <span>TensorFlow.js + COCO-SSD (<code>MobileNet V2</code> / <code>Lite V2</code>) sobre WebGL2 en <code>OffscreenCanvas</code> o WASM SIMD.</span>
+              <span>TensorFlow.js + COCO-SSD (<code>MobileNet V2</code> / <code>Lite V2</code>) con WebGL cuando está disponible en el Worker, o WASM y respaldo CPU.</span>
             </div>
             <div class="node">
               <strong>3. Tracking y Cruce</strong>
@@ -202,7 +202,7 @@
             </div>
             <div class="node">
               <strong>4. AWS (us-east-2)</strong>
-              <span>Amplify Gen 3 (HTTPS), API Gateway HTTP API, Lambda <code>nodejs20.x</code> y DynamoDB (<code>PAY_PER_REQUEST</code>, TTL 7 días).</span>
+              <span>Amplify Gen 3 (HTTPS), API Gateway HTTP API, Lambda y DynamoDB. Los eventos tienen TTL de 7 días; códigos y sesiones tienen plazos distintos.</span>
             </div>
             <div class="node">
               <strong>5. Teléfono Cuidador</strong>
@@ -217,7 +217,7 @@
           <h3>Inteligencia artificial local</h3>
           <p>Se utiliza el modelo preentrenado COCO-SSD de TensorFlow.js ejecutado en un Web Worker dedicado para no bloquear la interfaz ni el audio.</p>
           <ul>
-            <li>Backend automático: WebGL2 en <code>OffscreenCanvas</code> con respaldo automático a WASM SIMD.</li>
+            <li>Motor automático: prueba WebGL en el Worker y recurre a WASM si no está disponible; existe un respaldo CPU si falla la selección de WASM.</li>
             <li>Recorte ROI centrado en la línea para aumentar la densidad de píxeles sobre el umbral de salida.</li>
             <li>No se entrena ni ajusta con grabaciones privadas; el modelo detecta la clase genérica <code>dog</code>.</li>
           </ul>
@@ -236,10 +236,10 @@
         <div class="panel">
           <h3>Servicios AWS y retención</h3>
           <ul>
-            <li><strong>AWS Amplify Gen 3:</strong> hosting estático HTTPS necesario para <code>getUserMedia</code> y Web Workers.</li>
+            <li><strong>AWS Amplify Gen 3:</strong> sirve el frontend por HTTPS para permitir el acceso a la cámara con <code>getUserMedia</code>.</li>
             <li><strong>Amazon API Gateway:</strong> ruta <code>POST /events</code> con credenciales en el cuerpo JSON.</li>
             <li><strong>AWS Lambda:</strong> validación de credenciales por acción, evento y confianza en <code>aws/lambda/events.mjs</code>.</li>
-            <li><strong>Amazon DynamoDB:</strong> tabla <code>brotherpet-events</code> con expiración TTL automática a 7 días.</li>
+            <li><strong>Amazon DynamoDB:</strong> eventos con TTL de 7 días, sesiones con TTL de 1 día, códigos de 5 minutos y control de intentos de 2 minutos. La eliminación física por TTL es asíncrona; Lambda verifica la vigencia del código y del acceso en cada operación.</li>
           </ul>
         </div>
 
@@ -256,9 +256,9 @@
       <section class="panel limits">
         <h2>Limitaciones actuales y decisiones arquitectónicas</h2>
         <ul>
-          <li>El navegador pausa cámara, inferencia, polling y Web Audio si la pestaña pasa a segundo plano o se bloquea la pantalla (en ambos teléfonos).</li>
+          <li>La aplicación pausa el análisis al ocultar la página de cámara. El navegador puede suspender cámara, consultas y sonido al cambiar de aplicación o bloquear la pantalla. Ambos teléfonos deben permanecer en primer plano; no hay notificaciones push.</li>
           <li>El seguimiento es posicional; no distingue individuos si hay varios perros similares en cuadro.</li>
-          <li>Si falla la conexión en el teléfono cámara, los eventos se encolan en memoria (hasta 50) y se reenvían al reconectar durante la misma sesión.</li>
+          <li>Los eventos pendientes se encolan en memoria (hasta 50) durante la sesión. Se pierden al detenerla o recargar. Una desconexión de un minuto sin actividad puede hacer caducar el acceso y requerir una nueva vinculación.</li>
           <li>Repositorio y documentación completa: <a href="https://github.com/TonyBSosa/BrotherPet" target="_blank" rel="noopener noreferrer">github.com/TonyBSosa/BrotherPet</a>.</li>
         </ul>
       </section>

@@ -1,5 +1,7 @@
 # Contexto y plan de brotherPet
 
+> Plan histórico de arranque. Sus pendientes operativos no son una checklist actual: ya existe repositorio público, backend y demo. Consultar el [README](../README.md) y el [estado de entrega](ENTREGA.md).
+
 ## Acuerdos recuperados
 
 Fuente: chat «Revisar los 9 transcripts del curso», proyecto Hackaton, consultado el 14 de diciembre de 2026.

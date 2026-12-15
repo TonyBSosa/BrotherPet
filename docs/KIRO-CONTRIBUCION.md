@@ -1,5 +1,7 @@
 # Contribución real de Kiro a brotherPet
 
+> Registro histórico de las sesiones y aportaciones de Kiro. Las descripciones de archivos, componentes propuestos y correcciones corresponden a esas sesiones; esos archivos recibieron cambios posteriores. El [README](../README.md) y la [revisión de documentación](REVISION-DOCUMENTACION.md) describen el estado actual sin atribuir a Kiro trabajo posterior.
+
 Registro de los archivos creados y las decisiones tomadas por Kiro en este proyecto.  
 No atribuye trabajo ajeno ni inventa historial, capturas ni métricas.
 

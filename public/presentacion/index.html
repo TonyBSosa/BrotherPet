@@ -273,7 +273,7 @@
         <span class="badge">Amazon DynamoDB</span>
         <span class="badge">Modo Cuidador</span>
       </div>
-      <p style="margin-top:0.75rem">AWS Amplify Gen 3 sirve la aplicación por HTTPS. Cuando el teléfono cámara detecta una salida o retorno, envía únicamente un evento JSON ligero a <strong>API Gateway + Lambda</strong>, que lo almacena en <strong>DynamoDB</strong> (con TTL automático de 7 días). El segundo teléfono en <strong>Modo Cuidador</strong> consulta las alertas con una credencial temporal cada 2 segundos para sonar y mostrar el historial sin recibir imágenes.</p>
+      <p style="margin-top:0.75rem">AWS Amplify Gen 3 sirve la aplicación por HTTPS. La cámara envía eventos de salida y regreso y señales de actividad a <strong>API Gateway + Lambda</strong>. <strong>DynamoDB</strong> guarda los eventos con TTL de 7 días; su eliminación posterior es asíncrona. El segundo teléfono se vincula con un código de un solo uso y consulta las alertas con una credencial temporal cada 2 segundos, sin recibir imágenes.</p>
     </div>
   </section>
 
@@ -306,9 +306,9 @@
       <li>La vigilancia se pausa si la pestaña queda en segundo plano. El teléfono debe estar en primer plano con la pantalla encendida.</li>
       <li>El detector usa posición, no identidad. Si hay dos perros similares en cuadro, puede confundir su seguimiento.</li>
       <li>Un cruce que ocurra completamente entre dos imágenes analizadas no se detecta. La frecuencia de análisis depende del hardware.</li>
-      <li>La alarma de audio requiere un gesto previo del usuario en Chromium para Android. Dura 3 segundos, 5 segundos o hasta detectar el regreso; no es continua.</li>
+      <li>El audio requiere un gesto previo del usuario. La alarma dura 3 segundos, 5 segundos o mantiene pulsos hasta detectar el regreso; también puede silenciarse manualmente.</li>
       <li>El retorno del perro se confirma solo cuando el detector lo ve volver al interior. Si el perro desaparece del encuadre sin ser detectado en ese lado, el sistema no registra el retorno.</li>
-      <li>La integración con AWS (API Gateway, Lambda, DynamoDB) sincroniza eventos JSON entre teléfonos; si falta internet, los eventos se encolan localmente y se reenvían al reconectar.</li>
+      <li>La integración con AWS sincroniza eventos JSON entre teléfonos. Los pendientes se guardan en memoria durante la sesión (máximo 50); se pierden al detenerla o recargar. Una desconexión prolongada puede hacer caducar el acceso del cuidador.</li>
       <li>Validado en pruebas físicas con Huawei Mate 50 Pro (cámara) y Samsung A56 (cámara y cuidador) usando MobileNet V2, WebGL/WASM en Web Worker y recorte ROI.</li>
       <li>No está pensado para prevenir escapes; es una herramienta de apoyo al cuidado.</li>
     </ul>

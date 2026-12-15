@@ -1,35 +1,44 @@
 flowchart TD
-    subgraph DISPOSITIVO["📱 Teléfono Cámara (Huawei Mate 50 Pro)"]
+    subgraph DISPOSITIVO["Teléfono Cámara"]
         direction TB
-        CAM["Cámara trasera 720p\ngetUserMedia"]
-        ROI["Recorte ROI alrededor\nde la línea A–B"]
-        DET["Web Worker + COCO-SSD\nMobileNet V2 · WebGL / WASM"]
+        CAM["Cámara sin micrófono\n720p solicitado como resolución ideal"]
+        ROI["ROI cerca de la línea\no imagen completa"]
+        DET["Web Worker + COCO-SSD\nWebGL / WASM / respaldo CPU"]
         TRACK["Tracker con velocidad + IoU\nHistéresis de confianza"]
         CROSS["Detector de cruce y zona\nCruce A–B o zona EXTERIOR"]
-        ALARM["Alarma local\nWeb Audio API"]
-        QUEUE["Cola offline localStorage\nReintento automático"]
+        ALARM["Alarma local\n3 s / 5 s / hasta regreso"]
+        QUEUE["Cola en memoria\nHasta 50 eventos por sesión"]
+        SESSION["Clave temporal en memoria\nActividad cada 5 s"]
 
         CAM --> ROI --> DET --> TRACK --> CROSS
         CROSS -->|dog_exit| ALARM
         CROSS -->|dog_exit / dog_return| QUEUE
     end
 
-    subgraph AWS["☁️ AWS (us-east-2) — Implementado"]
+    subgraph AWS["AWS — Servicios usados por la demo"]
         AMPLIFY["AWS Amplify Gen 3\nHosting HTTPS estático"]
         APIGW["Amazon API Gateway\nHTTP API (brotherpet-api)"]
-        LAMBDA["AWS Lambda (nodejs20.x)\nbrotherpet-events-api"]
-        DYNAMO["Amazon DynamoDB\nbrotherpet-events (TTL 7d)"]
+        LAMBDA["AWS Lambda\nCredenciales, vinculación y eventos"]
+        DYNAMO["Amazon DynamoDB\nEventos: TTL 7 días\nSesiones: 1 día / códigos: 5 min\nControl de intentos: 2 min"]
 
-        APIGW --> LAMBDA --> DYNAMO
+        APIGW --> LAMBDA
+        LAMBDA <--> DYNAMO
     end
 
-    subgraph RECEPTOR["📲 Teléfono Cuidador (Samsung A56)"]
-        POLL["Modo Cuidador\nPolling POST /events cada 2 s"]
-        CALARM["Alarma remota + Historial\nSilencio al confirmar retorno"]
+    subgraph RECEPTOR["Teléfono Cuidador"]
+        PAIR["Código de 8 dígitos\nUn uso / 5 minutos"]
+        POLL["Credencial temporal en memoria\nConsulta POST /events cada 2 s"]
+        CALARM["Alarma e historial\nÚltimos 30 eventos"]
+        PAIR --> POLL
         POLL --> CALARM
     end
 
-    QUEUE -->|POST /events JSON mínimo| APIGW
-    DYNAMO -->|POST /events| POLL
+    QUEUE -->|publish: JSON sin imágenes| APIGW
+    SESSION -->|beat / renew / end| APIGW
+    PAIR -->|pair| APIGW
+    POLL -->|read / leave| APIGW
+    APIGW -->|Eventos y estado de sesión| POLL
     AMPLIFY -->|sirve la app| DISPOSITIVO
     AMPLIFY -->|sirve la app| RECEPTOR
+    NOTE["TTL: eliminación asíncrona\nVigencia comprobada por Lambda\nUn cuidador vinculado a la vez"]
+    DYNAMO -.-> NOTE
